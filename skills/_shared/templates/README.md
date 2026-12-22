@@ -51,11 +51,11 @@ A skill may deviate from the skeleton only with an explicit, justified note in i
 
 - **Plan-mode exemption (P11).** Allowed when every write stays inside the skill's own
   output folder, nothing touches a DB or installs a module, and the artifact is not
-  deployable code. The skill names the gate that replaces `ExitPlanMode` (write-specs:
-  post-interview anchor pass; mock-design: lint + two anchors before bundling).
+  deployable code. The skill names the gate that replaces `ExitPlanMode` (create-mock:
+  approval of each criterion, then build and record checks).
 - **Architecture-detection exemption (P13).** Allowed for documentation-only artifacts
   whose shape does not depend on the host.
-- **No interview.** A skill that consumes an existing artifact (mock-design) drops
+- **No interview.** A skill that consumes an existing artifact drops
   § Fixed Questions and § Role-Based Questions and says where its input comes from.
 - **No anchor pass.** Allowed when the walkthrough is short enough not to drift; say so
   in one line under § Anchor Pass.
@@ -85,7 +85,7 @@ skills/<skill-slug>/
 
 Exemplars to mirror: [`odoo-plan-development/reference/troubleshooting.md`](../../odoo-plan-development/reference/troubleshooting.md)
 (header and sections), [`odoo-plan-development/agents/odoo-plan-development.yaml`](../../odoo-plan-development/agents/odoo-plan-development.yaml)
-(agent export), [`odoo-write-specifications/reports/industry_standards_audit.md`](../../odoo-write-specifications/reports/industry_standards_audit.md)
+(agent export), [`odoo-spreadsheet-report/reports/industry_standards_audit.md`](../../odoo-spreadsheet-report/reports/industry_standards_audit.md)
 (audit shape). A skill-specific anchor goes under [`../anchors/`](../anchors/) and
 mirrors [`solution-architect-anchor.md`](../anchors/solution-architect-anchor.md) (README § Adding a new anchor).
 
@@ -105,7 +105,8 @@ In the same change as the skill itself:
 ## Conformance of existing skills (2026-10-19)
 
 Snapshot of how each `SKILL.md` lines up with the skeleton. It is recorded, not fixed:
-restructuring a skill is its own change. A `✓` means present in template order.
+restructuring a skill is its own change. `write-specs` and `mock-design` have since been
+replaced by `odoo-create-mock`. A `✓` means present in template order.
 
 | Section | plan-dev | spreadsheet-report | write-specs | mock-design | version-upgrade | data-migration |
 |---|---|---|---|---|---|---|

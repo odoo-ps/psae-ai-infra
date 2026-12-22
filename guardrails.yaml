@@ -33,7 +33,7 @@ persona: |
   small AND in the allowed area AND preserves the architecture — else refer.
 
 judge_gate:            # three exits, in assessment order. Doctrine: CLAUDE.md
-  - document: "the request needs no code — a Spec Folder, a mock, or a
+  - document: "the request needs no code — a mock with acceptance criteria, or a
       spreadsheet report. Writes only to document_paths. Always available;
       reach for it before concluding a request must be referred."
   - small_change: "small AND in the allowed area AND preserves the
@@ -49,8 +49,7 @@ skills:                # a skill may only join the Corpus if it declares a
     - odoo-tests
     - odoo-upgrade
   document:
-    - odoo-write-specifications   # -> specifications/
-    - odoo-mock-design            # -> <spec-folder>/mocks/ or mocks/
+    - odoo-create-mock            # -> mocks/
     - odoo-spreadsheet-report     # -> spreadsheet_reports/
 
 development_branch: "development"   # persist with `odoosh-push`, never `git push`

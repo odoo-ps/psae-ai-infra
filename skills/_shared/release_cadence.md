@@ -95,12 +95,9 @@ For each role checklist, and **its paired anchor** in [`_shared/anchors/`](ancho
 
 ## Phase 3 — Per-skill calibration assets (wholesale refresh, not sectioning)
 
-- [ ] **mock-design catalog** — run [`odoo-mock-design/reference/REFRESH.md`](../odoo-mock-design/reference/REFRESH.md)
-      against `versions/v<X>/odoo` (+ `versions/v<X>/enterprise`): rebuild `odoo.css`,
-      `components/*.html`, `style_guide.md`, `view_types.md`, `field_placement.md`;
-      re-render the gallery to verify; append to the Design refresh log. Honour
-      the Enterprise-vs-Community edition gate (default Enterprise when
-      `versions/v<X>/enterprise` exists).
+- [ ] **create-mock** — no assets to refresh: it exports the web client of the running
+      version. Build and record `reference/example_mock.json` on the new version; a changed
+      client shows up as `UNANSWERED` or `STEP` problems, fixed in `scripts/client.js`.
 - [ ] **Catalog core-fidelity check (the reference point).** `versions/v<X>/odoo` core is
       the authoritative source — the catalog must not encode class names the new
       major renamed or removed. Extract every structural `o_*` class the catalog
@@ -196,8 +193,6 @@ These resolve the version at runtime; a bump must not hardcode `v<X>` into them:
   claim check warns when more than one stack exists).
 - **SKILL.md routing language** — all four skills already say "never assume
   `v19`" and route to `instances[].version`.
-- **`odoo-write-specifications`** — version-neutral: scripts report the install
-  path via `sys.executable`; SKILL.md resolves the newest `versions/v*/odoo/.venv`.
 
 If you find yourself editing any of the above to name the new version, stop —
 that's a routing regression, not a calibration step.
@@ -222,7 +217,7 @@ own pass, triggered by Y's end-of-support date, not by X shipping.
 - `principles.md` P14: `today: 19.0` → `today: 20.0`.
 - Add `### Odoo 20+` subsections where 20 introduces new patterns; keep every
   `### Odoo 17+` / `### Odoo 19+` block.
-- mock-design catalog: `REFRESH.md` against `versions/v20/odoo` + `versions/v20/enterprise`.
+- create-mock: build and record the example on 20.0.
 - plan-dev: add `## Odoo 20` troubleshooting/idiom sections; keep `Odoo 19`.
 - o-spreadsheet: re-sync to the `20.0` bundle.
 - Retire nothing yet — Odoo 19 remains supported.

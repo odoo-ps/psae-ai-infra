@@ -1,0 +1,104 @@
+{
+  "title": "Credit limit on quotations",
+  "summary": "Stop quotations that push a customer over its credit limit, unless a sales manager approves them.",
+  "solution": "Check the limit when the quotation is confirmed; a salesperson can ask for approval, a sales manager can grant it.",
+  "type": "standard",
+  "kind": "customer module",
+  "version": "19.0",
+  "approved": "2026-01-15",
+  "revision": 1,
+  "modules": ["sale_management"],
+  "apps": ["sale.sale_menu_root"],
+  "user": "Demo User",
+  "criteria": [
+    {"id": "AC-001", "given": "a customer within its credit limit", "when": "the salesperson confirms the quotation", "then": "it becomes a sales order", "must_not": "ask for an approval", "check": "auto"},
+    {"id": "AC-002", "given": "a customer whose due amount plus this order is over its limit", "when": "the salesperson confirms the quotation", "then": "it is refused; the message shows the limit, the amount due and this order", "must_not": "change the status of the quotation", "check": "auto"},
+    {"id": "AC-003", "given": "a quotation over the limit", "when": "the salesperson asks for approval with a reason", "then": "Credit Approval shows Waiting and the reason is kept on the quotation", "must_not": "allow an empty reason", "check": "flow"},
+    {"id": "AC-004", "given": "a quotation waiting for approval", "when": "a sales manager approves it", "then": "Credit Approval shows Approved and the quotation can be confirmed", "must_not": "show the Approve button to a salesperson", "check": "auto"},
+    {"id": "AC-005", "given": "an approved quotation", "when": "a salesperson changes a line", "then": "the approval is reset", "check": "auto", "technical": true, "no_screen": "same screen as step 4, covered by a test"}
+  ],
+  "not_applicable": ["multi-currency: single currency", "volume: orders are confirmed one by one"],
+  "out_of_scope": ["Limits per company", "Automatic reminders to the customer"],
+  "decisions": [
+    {"area": "reuse", "question": "Is the standard credit limit warning enough?", "answer": "No, it warns but never blocks. We build on its limit and due amount."},
+    {"area": "rule", "question": "Which amounts are compared with the limit?", "answer": "Posted unpaid invoices plus this order, tax included. Exactly at the limit is allowed."},
+    {"area": "triggers", "question": "Does the check also run outside the Confirm button?", "answer": "Yes, for every confirmation, also from the portal and in batch."},
+    {"area": "triggers", "question": "What if an approved quotation is changed?", "answer": "The approval is reset and has to be asked again."},
+    {"area": "data", "question": "Is the approval copied to a duplicate?", "answer": "No. A duplicate starts without approval."},
+    {"area": "screens", "question": "What does the refusal show?", "answer": "The limit, the amount already due and this order."},
+    {"area": "access", "question": "Who approves, and may they approve their own quotation?", "answer": "Sales managers, their own included."},
+    {"area": "undo", "question": "What happens on Cancel and Set to Quotation?", "answer": "The approval is cleared."},
+    {"area": "company", "skip": "one company and one currency"},
+    {"area": "volume", "question": "Several quotations confirmed at once, one over the limit?", "answer": "None is confirmed; the message names the customer."},
+    {"area": "existing", "question": "Quotations already open on the first day?", "answer": "They have no approval and are checked when confirmed."},
+    {"area": "connections", "skip": "no other system confirms orders"},
+    {"area": "unchanged", "question": "Customers without a credit limit?", "answer": "Exactly as standard, no check."}
+  ],
+  "technical": {
+    "standard": ["Odoo has a credit limit warning on the quotation (Settings > Accounting); it warns and never blocks.", "psae-internal: check for an existing approval module before building."],
+    "fields": [
+      {"model": "sale.order", "name": "credit_approval", "label": "Credit Approval", "type": "selection", "note": "none, waiting, approved; tracked, not copied"},
+      {"model": "sale.order", "name": "credit_reason", "label": "Approval Reason", "type": "char", "note": "written by the wizard"}
+    ],
+    "models": ["sale.credit.request: wizard with the reason"],
+    "access": ["Ask for approval: sales_team.group_sale_salesman", "Approve: sales_team.group_sale_manager"],
+    "logic": ["The check runs in action_confirm, before super(); amounts in company currency."],
+    "undo": ["Cancel then Set to Quotation clears the approval."],
+    "data": ["Existing quotations start with no approval; nothing to migrate."]
+  },
+  "models": [{"model": "x_credit_request", "label": "Credit Approval Request"}],
+  "fields": [
+    {"model": "sale.order", "name": "x_credit_approval", "label": "Credit Approval", "type": "selection", "selection": [["waiting", "Waiting"], ["approved", "Approved"]], "help": "Approval for an order over the customer's credit limit."},
+    {"model": "sale.order", "name": "x_credit_reason", "label": "Approval Reason", "type": "char"},
+    {"model": "res.partner", "name": "x_limit", "label": "Credit Limit", "type": "float"},
+    {"model": "res.partner", "name": "x_due", "label": "Amount Due", "type": "float"},
+    {"model": "x_credit_request", "name": "x_reason", "label": "Reason", "type": "char", "required": true}
+  ],
+  "views": [
+    {"inherit": "sale.view_order_form", "arch": "<data><field name=\"payment_term_id\" position=\"after\"><field name=\"x_credit_approval\" widget=\"badge\" decoration-warning=\"x_credit_approval == 'waiting'\" decoration-success=\"x_credit_approval == 'approved'\" readonly=\"1\" invisible=\"not x_credit_approval\"/><field name=\"x_credit_reason\" readonly=\"1\" invisible=\"not x_credit_reason\"/></field><button name=\"action_cancel\" position=\"before\"><button name=\"action_request_credit\" type=\"object\" string=\"Ask for Approval\" invisible=\"state not in ('draft', 'sent') or x_credit_approval\"/><button name=\"action_approve_credit\" type=\"object\" string=\"Approve Credit\" class=\"btn-primary\" invisible=\"x_credit_approval != 'waiting'\"/></button></data>"},
+    {"model": "x_credit_request", "type": "form", "arch": "<form string=\"Ask for Approval\"><group><field name=\"x_reason\" placeholder=\"Why should this order go through?\"/></group><footer><button name=\"action_send\" type=\"object\" string=\"Send Request\" class=\"btn-primary\"/><button string=\"Discard\" special=\"cancel\" class=\"btn-secondary\"/></footer></form>"}
+  ],
+  "actions": {
+    "quotations": {"xmlid": "sale.action_quotations_with_onboarding", "views": ["list", "form"]},
+    "request": {"name": "Ask for Approval", "model": "x_credit_request", "views": ["form"], "target": "new"}
+  },
+  "records": {
+    "res.partner": [
+      {"name": "Al Noor Trading", "x_limit": 20000, "x_due": 2500},
+      {"name": "Bright Homes", "x_limit": 10000, "x_due": 4200}
+    ],
+    "product.product": [{"name": "Office Chair", "list_price": 120}, {"name": "Standing Desk", "list_price": 650}],
+    "sale.order": [
+      {"name": "S00031", "partner_id": "Al Noor Trading", "state": "draft", "date_order": "2026-01-12 09:00:00", "create_date": "2026-01-12 09:00:00", "user_id": "Demo User", "payment_term_id": "30 Days", "invoice_status": "no",
+        "order_line": [{"product_id": "Office Chair", "name": "Office Chair", "product_uom_qty": 10, "price_unit": 120, "product_uom_id": "Units"}]},
+      {"name": "S00032", "partner_id": "Bright Homes", "state": "draft", "date_order": "2026-01-14 09:00:00", "create_date": "2026-01-14 09:00:00", "user_id": "Demo User", "payment_term_id": "30 Days", "invoice_status": "no",
+        "order_line": [{"product_id": "Standing Desk", "name": "Standing Desk", "product_uom_qty": 12, "price_unit": 650, "product_uom_id": "Units"}]}
+    ]
+  },
+  "defaults": {"sale.order": {"name": "='S0' + next(4)", "state": "draft", "user_id": "Demo User", "date_order": "=today() + ' 09:00:00'"}, "sale.order.line": {"product_uom_qty": 1, "product_uom_id": "Units", "product_updatable": true, "product_uom_updatable": true}},
+  "onchange": {"sale.order.line": {"product_id": {"price_unit": "r.product_id.list_price || 0", "name": "r.product_id.name || ''"}, "product_template_id": {"price_unit": "(records('product.product').find(p => p.name === r.product_template_id.name) || {}).list_price || 0"}}},
+  "compute": {
+    "sale.order.line": {"price_subtotal": "r.product_uom_qty * r.price_unit", "price_total": "r.product_uom_qty * r.price_unit", "product_template_id": "r.product_id ? r.product_id.name : r.product_template_id && r.product_template_id.name"},
+    "sale.order": {"amount_untaxed": "sum(r.order_line, 'price_subtotal')", "amount_total": "sum(r.order_line, 'price_subtotal')"}
+  },
+  "buttons": [
+    {"model": "sale.order", "method": "action_confirm", "when": "r.x_credit_approval !== 'approved' && r.partner_id.x_due + r.amount_total > r.partner_id.x_limit", "error": "${r.partner_id.name} is over its credit limit.\n\nLimit: ${money(r.partner_id.x_limit)}\nAlready due: ${money(r.partner_id.x_due)}\nThis order: ${money(r.amount_total)}"},
+    {"model": "sale.order", "method": "action_confirm", "set": {"state": "sale"}},
+    {"model": "sale.order", "method": "action_request_credit", "open": "request"},
+    {"model": "x_credit_request", "method": "action_send", "set_parent": {"x_credit_approval": "waiting", "x_credit_reason": "=r.x_reason"}, "close": true},
+    {"model": "sale.order", "method": "action_approve_credit", "set": {"x_credit_approval": "approved"}},
+    {"model": "sale.order", "method": "action_cancel", "set": {"state": "cancel", "x_credit_approval": false}},
+    {"model": "sale.order", "method": "action_draft", "set": {"state": "draft"}}
+  ],
+  "highlight_buttons": ["action_request_credit", "action_approve_credit"],
+  "steps": [
+    {"title": "Order within the limit", "text": "Al Noor Trading still has room: Confirm works as usual.", "action": "quotations", "record": "S00031", "criteria": ["AC-001"], "do": [{"click": "button:action_confirm", "then": "The quotation is now a sales order."}]},
+    {"title": "Order over the limit", "text": "Bright Homes owes 4,200 and this order adds 7,800, over its 10,000 limit.", "action": "quotations", "record": "S00032", "criteria": ["AC-002"], "do": [{"click": "button:action_confirm", "then": "Odoo refuses and shows the exact figures."}]},
+    {"title": "Ask for approval", "text": "The salesperson explains why the order should go through.", "action": "quotations", "record": "S00032", "criteria": ["AC-003"],
+      "do": [{"click": "button:action_request_credit", "then": "A popup asks for the reason."}, {"fill": "field:x_reason", "value": "Payment promised this week"}, {"click": "button:action_send", "then": "The quotation now waits for a sales manager."}],
+      "notes": [{"at": "field:x_credit_approval", "text": "Shows where the approval stands."}]},
+    {"title": "Manager approves", "text": "The sales manager reads the reason and approves.", "action": "quotations", "record": "S00032", "data": [{"model": "sale.order", "record": "S00032", "values": {"x_credit_approval": "waiting", "x_credit_reason": "Payment promised this week"}}], "criteria": ["AC-004"],
+      "do": [{"click": "button:action_approve_credit", "then": "Approved: the quotation can now be confirmed."}, {"click": "button:action_confirm", "then": "The order is confirmed even though it is over the limit."}],
+      "notes": [{"at": "button:action_approve_credit", "text": "Only sales managers see this button."}, {"at": "field:x_credit_reason", "text": "Read only, comes from the request.", "technical": true}]}
+  ]
+}

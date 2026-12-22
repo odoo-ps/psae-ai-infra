@@ -36,8 +36,7 @@ needs that, halt and point the user at `<other-skill>`.
         skills record the exemption in one paragraph instead.
      2. P11 plan mode. Skills with any destructive step call EnterPlanMode as
         the very first tool call and gate execution on ExitPlanMode. Skills
-        that only write inside their own output folder (write-specs,
-        mock-design) record the exemption and name the gate that replaces
+        that only write inside their own output folder (create-mock) record the exemption and name the gate that replaces
         it (an anchor pass, a lint). -->
 
 **Q0 — architecture (principle #13).** Before any other action, run
@@ -159,8 +158,8 @@ asked whenever they apply, even when an input artifact seems to answer them.
 
 <!-- TEMPLATE: plan-mode skills place this section here, because it gates
      ExitPlanMode. Exempt skills keep the heading here but describe a
-     post-draft quality review instead (write-specs) or a pre-finish gate
-     (mock-design). Skills with no drift-prone walkthrough say "N/A —
+     post-draft quality review or a pre-finish gate
+     instead (create-mock). Skills with no drift-prone walkthrough say "N/A —
      <reason>" (spreadsheet-report today). -->
 
 After the plan is fully written and **before** `ExitPlanMode`, fire every anchor below
@@ -193,8 +192,7 @@ top of the plan, or for a fix-iteration that changes no plan decision.
 
 <!-- TEMPLATE: the skill's own procedure lives here, in the order it runs:
      Implementation Rules (plan-dev), Generation Rules + Design System
-     (spreadsheet-report), Generation Pipeline (mock-design), Per-Workflow
-     Deep Dive (write-specs). Use as many ## sections as the procedure
+     (spreadsheet-report), Export, build, record (create-mock). Use as many ## sections as the procedure
      needs. Move anything longer than a screen into reference/ and link
      it. -->
 

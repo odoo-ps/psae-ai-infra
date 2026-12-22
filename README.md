@@ -1,10 +1,10 @@
 # Skills
 
-The Corpus pulled onto every Odoo.sh development branch: the Doctrine, the Policy Source, the Guard Hooks, and the skills a **functional consultant** may run. Each skill turns a recurring request — "write me a functional spec", "generate an Odoo spreadsheet report" — into a structured, repeatable process: a one-question-at-a-time interview, builder-driven generation, multi-stage validation, and a parallel Anchor Pass that re-anchors the artifact against every source of truth before the finish line.
+The Corpus pulled onto every Odoo.sh development branch: the Doctrine, the Policy Source, the Guard Hooks, and the skills a **functional consultant** may run. Each skill turns a recurring request — "show the customer what we will build", "generate an Odoo spreadsheet report" — into a structured, repeatable process: a one-question-at-a-time interview, builder-driven generation, multi-stage validation, and a parallel Anchor Pass that re-anchors the artifact against every source of truth before the finish line.
 
 Every skill here serves one of the three **Judge Gate** exits — make the Small Change, produce a Document, or Refer. A skill that requires an action the Policy Source denies does not belong in this Corpus; see [Adding a new skill](#adding-a-new-skill).
 
-Invoke a skill by typing its name as a slash command (e.g. `/odoo-write-specifications`, `/odoo-spreadsheet-report`).
+Invoke a skill by typing its name as a slash command (e.g. `/odoo-create-mock`, `/odoo-spreadsheet-report`).
 
 ## Layout
 
@@ -21,17 +21,14 @@ psae-ai-infra/
 ├── hooks/                       ← GUARD HOOKS: the containment
 │   ├── guard_change.py          ← PreToolUse on Edit|Write|MultiEdit — judges edit content
 │   └── guard_bash.py            ← PreToolUse on Bash — blocks deployment / DB / dependency commands
-├── tests/                       ← fixture corpus over both hooks (never installed on a branch)
-│   ├── run_guardrail_fixtures.py
-│   └── fixtures_change.py, fixtures_commands.py
 ├── roadmaps/                    ← non-committal backlogs (revisit when triggers land)
 │   ├── skills.md                ← candidate future skills + likelihood
 │   └── improvements.md          ← candidate corpus structural improvements
 └── skills/                      ← THE SKILLS, installed onto every branch
     ├── functional-edits/, odoo-python/, odoo-views/,
     │   odoo-tests/, odoo-upgrade/   ← Small Change exit (5 Functional Skills)
-    ├── odoo-write-specifications/, odoo-mock-design/,
-    │   odoo-spreadsheet-report/     ← Document exit (3 Document Skills)
+    ├── odoo-create-mock/,
+    │   odoo-spreadsheet-report/     ← Document exit (2 Document Skills)
     └── _shared/                     ← detail below
 ```
 
@@ -46,10 +43,10 @@ skills/
 │   ├── troubleshooting-archive.md ← retired entries, not loaded by default
 │   ├── odoo_runtime_idioms.md   ← runtime gotchas that pass lint but break in the live UI
 │   ├── role_checklists/         ← 11 role disciplines (BA, SA, security, …) — shared across skills
-│   ├── anchors/                 ← 16 Claude Code anchor subagents (audit content during the Anchor Pass)
+│   ├── anchors/                 ← 17 Claude Code anchor subagents (audit content during the Anchor Pass)
 │   │   ├── principles-anchor.md, plan-structure-anchor.md, troubleshooting-anchor.md
 │   │   ├── *-anchor.md (×11 role anchors — one per role checklist)
-│   │   └── mock-coverage-anchor.md, mock-fidelity-anchor.md  ← odoo-mock-design's pre-finish gate
+│   │   └── migration-coverage-anchor.md, scaffolding-anchor.md, upgrade-coverage-anchor.md  ← for skills outside this Corpus
 │   └── scripts/
 │       ├── _lint_troubleshooting.py ← shared linter for every troubleshooting.md (4-line shape, ID uniqueness, archive candidates)
 │       └── _check_odoo_source.py    ← resolves model → {exists, module, edition} against on-disk source
@@ -66,31 +63,20 @@ skills/
 │   │   └── scripts/                  ← _sync_o_spreadsheet_source.py (refreshes the cache)
 │   └── agents/
 │       └── odoo-spreadsheet-report.yaml ← Claude.ai Agent export
-├── odoo-write-specifications/        ← skill: write a .docx functional spec
+├── odoo-create-mock/            ← skill: acceptance criteria + interactive mock on real Odoo screens
 │   ├── SKILL.md
+│   ├── assets/                  ← Odoo logo and icon for the first page
 │   ├── reference/
-│   │   ├── content_outline.md       ← canonical 5-section + 11-subsection docx structure
-│   │   ├── docx_styling.md          ← fonts, palette, spacing, table styles
-│   │   ├── samples/                 ← reference_pattern.md (annotated walk-through of a real-world spec)
-│   │   └── scripts/                 ← _build_spec.py (builder), _lint_spec.py (Stage-1 lint)
-│   ├── reports/
-│   │   └── industry_standards_audit.md ← snapshot audit vs IEEE 830 / BABOK / Agile / Volere
-│   └── agents/
-│       └── odoo-write-specifications.yaml ← Claude.ai Agent export
-├── odoo-mock-design/            ← skill: generate self-contained interactive Odoo screen mocks
-│   ├── SKILL.md
-│   ├── reference/
-│   │   ├── view_types.md            ← which Odoo view to mock per step + screen anatomy
-│   │   ├── field_placement.md       ← where each field lands per view type
-│   │   ├── interactions.md          ← per-component interaction rules (modal, tab, status bar, …)
-│   │   ├── style_guide.md           ← design tokens, fidelity rules, Odoo source map
-│   │   ├── REFRESH.md               ← how to refresh the catalog on an Odoo version bump
-│   │   ├── catalog/                 ← baked, hand-derived assets (built once from Odoo source)
-│   │   │   ├── odoo.css, annotations.css, walkthrough.js, icons.svg, _gallery.html
-│   │   │   └── components/          ← HTML fragments (navbar, control panel, form, list, kanban, …)
-│   │   └── scripts/                 ← _lint_mock.py (Stage-1 lint), _render_catalog.py (catalog refresh)
-│   └── agents/
-│       └── odoo-mock-design.yaml    ← Claude.ai Agent export
+│   │   ├── questions.md         ← the interview: a few business questions (simple), twelve areas in depth (standard)
+│   │   ├── mock_json.md         ← format of mock.json, and how to fix each reported problem
+│   │   └── example_mock.json    ← complete worked example
+│   └── scripts/
+│       ├── export.py            ← runs in `odoo-bin shell`: web client, views and fields; always rolled back
+│       ├── build.py             ← checks mock.json, writes criteria.md and the live copy
+│       ├── record.py            ← plays every step in headless Chrome, writes the customer and developer copies
+│       ├── read_comments.py     ← lists the comments in a file the customer sent back
+│       ├── find_internal.py     ← is psae-internal here, for this version?
+│       └── client.js, client_service.js, shell.js, shell.css, review.js  ← go into the page
 ├── functional-edits/            ← skill: judge small-vs-refer, then make the smallest edit
 │   └── SKILL.md
 ├── odoo-python/                 ← skill: field / constraint / short compute on an existing model
@@ -106,7 +92,7 @@ skills/
 The five Functional Skills are one file each by design: they are guidance for an
 edit the Guard Hook already bounds, not procedures that produce an artifact.
 
-All Claude Code anchor subagents (16 `*-anchor.md` files) live under [`_shared/anchors/`](skills/_shared/anchors/) — see § Shared material below. The per-skill `agents/` folders shown in the tree hold Claude.ai web/desktop Agent exports (`.yaml`); they are unrelated to the anchors.
+All Claude Code anchor subagents (17 `*-anchor.md` files) live under [`_shared/anchors/`](skills/_shared/anchors/) — see § Shared material below. The per-skill `agents/` folders shown in the tree hold Claude.ai web/desktop Agent exports (`.yaml`); they are unrelated to the anchors.
 
 ## Shared material (`_shared/`)
 
@@ -115,18 +101,18 @@ Cross-cutting content that ≥ 2 skills consume lives at `skills/_shared/`, not 
 | File | What it is | Who reads it |
 |---|---|---|
 | [`principles.md`](skills/_shared/principles.md) | 16 numbered cross-cutting principles (one-question-at-a-time, three-stage validation, troubleshooting-log discipline, version-aware content sectioning, …) | every skill; `principles-anchor` audits against it |
-| [`role_checklists/`](skills/_shared/role_checklists/) | 11 role lenses (Business Analyst, Solution Architect, Security, …) — Goal · Key Questions · Mechanisms · Pitfalls · Production-readiness criteria per role | `odoo-write-specifications` interview, the 11 role anchors |
-| [`anchors/`](skills/_shared/anchors/) | 16 Claude Code anchor subagents — read-only drift-detectors that fire during a skill's anchor pass. 13 audit `_shared/` material (principles, role checklists, troubleshooting); 3 audit one specific skill's structure (`plan-structure-anchor` against the calling skill's own Output Contract; `mock-coverage-anchor` + `mock-fidelity-anchor` for mock-design). | every skill's anchor pass; symlinked into `~/.claude/agents/` for Claude Code discovery |
+| [`role_checklists/`](skills/_shared/role_checklists/) | 11 role lenses (Business Analyst, Solution Architect, Security, …) — Goal · Key Questions · Mechanisms · Pitfalls · Production-readiness criteria per role | the 11 role anchors |
+| [`anchors/`](skills/_shared/anchors/) | 17 Claude Code anchor subagents — read-only drift-detectors that fire during a skill's anchor pass. 13 audit `_shared/` material (principles, role checklists, troubleshooting); 1 audits the calling skill's structure (`plan-structure-anchor`, against its own Output Contract); 3 belong to skills that are not in this Corpus. | every skill's anchor pass; symlinked into `~/.claude/agents/` for Claude Code discovery |
 | [`scripts/`](skills/_shared/scripts/) | Shared validators (`_lint_troubleshooting.py`) consumed by ≥ 2 skills | each skill's edit-troubleshooting loop |
 
 **When to put something in `_shared/`.** Two tests, both required:
 
-1. **Role-shaped or principle-shaped, not consumer-shaped.** The content describes a generic discipline ("what a Security reviewer always checks") rather than a specific skill's procedure ("how `odoo-write-specifications` lays out its docx"). If the prose naturally references one specific skill in its voice, it belongs under that skill's `reference/`, not `_shared/`.
+1. **Role-shaped or principle-shaped, not consumer-shaped.** The content describes a generic discipline ("what a Security reviewer always checks") rather than a specific skill's procedure ("how `odoo-spreadsheet-report` lays out a dashboard"). If the prose naturally references one specific skill in its voice, it belongs under that skill's `reference/`, not `_shared/`.
 2. **Already consumed by, or about to be consumed by, ≥ 2 skills.** A single-consumer file lives in that skill's `reference/`. The moment a second skill genuinely needs the same content (not a sibling — the same), promote to `_shared/` rather than fork.
 
 **Anti-pattern.** Copying a `_shared/` file into a new skill's `reference/` because "we need a tweaked variant." If you find yourself drafting that copy, stop: either (a) the canonical file needs the addition — make the edit in `_shared/` and update consumers in lockstep, or (b) the tweak is consumer-specific and belongs as a per-skill override note inside the new skill's `SKILL.md`, not a fork.
 
-**Anchors and discovery flatness.** `_shared/anchors/` houses every anchor subagent — the 13 that audit shared material AND the 3 that audit skill-specific structure (`plan-structure-anchor`, `mock-coverage-anchor`, `mock-fidelity-anchor`). They co-locate not because all the *content* they audit is shared, but because Claude Code requires flat agent discovery at `~/.claude/agents` (this repo's symlink target). Content ownership for skill-specific anchors is documented in each anchor's own prompt body — read the anchor file to know what it audits.
+**Anchors and discovery flatness.** `_shared/anchors/` houses every anchor subagent — the 13 that audit shared material AND those that audit skill-specific structure (`plan-structure-anchor` and the three for skills outside this Corpus). They co-locate not because all the *content* they audit is shared, but because Claude Code requires flat agent discovery at `~/.claude/agents` (this repo's symlink target). Content ownership for skill-specific anchors is documented in each anchor's own prompt body — read the anchor file to know what it audits.
 
 ## Install
 
@@ -139,66 +125,103 @@ ln -s "$(pwd)/skills/_shared/anchors"  ~/.claude/agents
 
 Verify in a Claude Code session:
 
-- `/skills` lists the five Functional Skills (`functional-edits`, `odoo-python`, `odoo-views`, `odoo-tests`, `odoo-upgrade`) and the three Document Skills (`odoo-write-specifications`, `odoo-mock-design`, `odoo-spreadsheet-report`)
-- `/agents` lists all 16 anchors
+- `/skills` lists the five Functional Skills (`functional-edits`, `odoo-python`, `odoo-views`, `odoo-tests`, `odoo-upgrade`) and the two Document Skills (`odoo-create-mock`, `odoo-spreadsheet-report`)
+- `/agents` lists all 17 anchors
 - `/doctor` reports no parse errors
 
 For Claude.ai web / Claude Desktop, upload each skill folder as a separate zip (one `SKILL.md` per zip root) via Settings → Capabilities → Skills. Anchors are Claude Code only — there's no equivalent on the web.
 
-**Python dependencies** — a skill that needs a package Odoo does not already ship declares it in its own `requirements.txt`, so a bootstrap can install them all in one sweep:
+**Python dependencies** — none of the skills in this Corpus needs a pip package today. One that does declares it, unpinned, in its own `requirements.txt`, so a bootstrap can install them in one sweep:
 
 ```bash
 find <corpus_dir> -name requirements.txt -exec pip install -r {} \;
 ```
 
-| Package | Declared in | Required by |
-|---|---|---|
-| `python-docx` | `odoo-write-specifications/requirements.txt` | always — the spec docx itself (`_build_spec.py`, `_lint_spec.py`) |
-
-That is the whole list. Requirements are deliberately **unpinned**: a bare requirement is satisfied by whatever version is already installed, so pip won't upgrade — and break — Odoo's dependency set.
-
-Packages Odoo's own `requirements.txt` already pins are **not restated** here, to avoid redundancy. On Odoo.sh and in any Odoo dev venv they are present; only a bare-Python venv would miss them, and the skills degrade gracefully or gate an install on user confirmation when they do:
-
-- `Pillow` — BPMN swimlane diagrams and the modern `flow_strip` PNG (`odoo-write-specifications`); a new module's app icons (`odoo-plan-development`). Without it, BPMN-opting workflows emit a "Pillow not installed" placeholder and `flow_strip` falls back to a table renderer; the rest of the spec renders normally.
-- `passlib` / `Werkzeug` — the `admin_passwd` pbkdf2-sha512 hash in `odoo-plan-development`'s `_create_instance.py`, which falls back through both to a stdlib `hashlib` hash.
-
-One **non-pip** dependency the sweep cannot cover: `odoo-mock-design`'s `_render_mock_screens.py` and `_render_catalog.py` shell out to a headless **Chrome/Chromium binary** on `PATH` (`google-chrome`, `google-chrome-stable`, `chromium`, or `chromium-browser`). Install it with the OS package manager.
+One **non-pip** dependency: `odoo-create-mock` plays its mocks in a headless **Chrome/Chromium binary** (`google-chrome`, `google-chrome-stable`, `chromium` or `chromium-browser` on `PATH`). Odoo.sh builds have it.
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
 | [`odoo-spreadsheet-report`](skills/odoo-spreadsheet-report/SKILL.md) | Plan and generate an Odoo Spreadsheet (`.osheet.json`) report. Validates by importing the JSON into the chosen DB via `odoo-bin shell` and fixing errors until it loads cleanly. |
-| [`odoo-write-specifications`](skills/odoo-write-specifications/SKILL.md) | Interview business + technical stakeholders and produce a professionally formatted `.docx` Odoo functional specification at `<repo>/specifications/` for hand-off to a dev team. Documentation-only — touches no deployable code, so the Guardrail permits it fully. Cover + auto-populating Table of Contents + 6 numbered top-level sections (Odoo Version, Business Case, Success Criteria, Apps Impacted, Functional Layout, Per-Workflow Detail) + 10 table-based subsections per workflow. Optional per-workflow BPMN swimlane diagrams (data-driven, Pillow-rendered) for workflows with multiple actors or non-linear flow. Runs the 14-anchor Anchor Pass; the docx itself is the design document. At the finish line, optionally hands off to `odoo-mock-design` to visualise the screens. Next step in the chain is hand-off to the technical consultant, who implements against the same scope. |
-| [`odoo-mock-design`](skills/odoo-mock-design/SKILL.md) | Generate a self-contained, click-through HTML mock of the proposed Odoo screens from an existing brief or `odoo-write-specifications` spec folder. Maps each workflow step to an Odoo view type and composes screens from a baked "recognizably-Odoo" component catalog (real Odoo 19 tokens, layouts, class names) — never re-deriving styling from Odoo source at generation time. Output is a portable folder (`index.html` + `assets/`) with workflow navigation and numbered annotation markers and **zero external/network dependencies** (lint-enforced). Runs embedded at the finish line of `odoo-write-specifications` (output to `<spec-folder>/mocks/`) or standalone against a brief (output to `<repo>/mocks/<kebab>/`). No plan mode; the pre-finish gate is the two mock anchors. |
+| [`odoo-create-mock`](skills/odoo-create-mock/SKILL.md) | Agree on acceptance criteria one by one, and show them in an interactive mock on real Odoo screens. Replaces the written specification. Details in [How `odoo-create-mock` works](#how-odoo-create-mock-works). |
 
 Each skill is ≤500 lines (per Anthropic's [skill authoring guidance](https://code.claude.com/docs/en/skills.md#add-supporting-files)) — heavier procedural content lives under `reference/` and loads on demand.
 
+## How `odoo-create-mock` works
+
+One skill, one source file (`mocks/<slug>/mock.json`), no specification document.
+
+**1. Choose the mock.** Start from a description, a text file, a module or an earlier mock.
+
+| | Simple | Standard |
+|---|---|---|
+| For | showing a customer the flow, or a brainstorm | the development ticket, with a developer present |
+| Questions | business only, usually 3 to 6 | in depth, business and technical, over twelve fixed areas; the build refuses a mock with an area left open |
+| Looks first at | the standard screens | standard Odoo, then `psae-internal` if this branch has it, then the project's modules |
+
+A simple mock can become a standard one later; only the technical questions are asked then.
+
+**2. Approve the criteria.** Each one is Given / When / Then / Must not, and is accepted, changed or dropped on its own.
+
+**3. Build.** The skill asks before installing missing apps, on a development build only. Then three scripts run:
+
+| Script | What it does |
+|---|---|
+| `export.py` | Takes Odoo's web client, views and field definitions from this database, with the proposed fields added in a transaction that is always rolled back. No customer records are exported |
+| `build.py` | Checks `mock.json` and writes the live copy, where a small script in the page answers instead of a server, from invented records |
+| `record.py` | Plays every step in headless Chrome, reports problems, and saves the screens as the customer and developer copies |
+
+So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what was agreed, it does not prove that the logic works.
+
+**4. Hand over.**
+
+| File | Goes to |
+|---|---|
+| `<slug> - customer.html` | The customer, as a file. No Odoo code, no technical notes. Above 5 MB: a folder and a zip |
+| `<slug> - developer/` and `.zip` | The ticket, as a private claude.ai link that the consultant shares, or as the zip. The small first page holds the whole agreement as text; the screens are split into one file per step |
+| `<slug> - live.html` | The consultant only. **Holds Odoo Enterprise code: never send or publish it** |
+| `criteria.md` | Git, with `mock.json` |
+
+The developer runs `/odoo-acceptance <link or path>`, which takes over the approved criteria. That skill is not part of this Corpus;
+the developer needs it installed.
+
+**5. Collect feedback.** The two copies work differently on purpose:
+
+- **Customer copy: Comment.** The customer clicks a spot, writes, presses **Save file** and sends that file back. The comments are inside
+  it: the consultant opens it and sees them numbered on the screens. Claude is not involved. `read_comments.py` lists them when the
+  consultant wants help applying them.
+- **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
+  changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
+  Without a link, the list can be copied and pasted into the session.
+
+**Limits.** Lists, kanban boards, forms and popups, in English, on Odoo 17.0 to 20.0. Not yet: pivot, graph, calendar, Gantt,
+dashboards, website, portal, POS and printed documents. The Review link needs a Claude session that can publish artifacts.
+
 ## Anchor subagents
 
-The 16 anchors in [`_shared/anchors/`](skills/_shared/anchors/) are read-only drift-detectors. 14 fire in parallel at `odoo-write-specifications`' post-interview gate (per [`_shared/anchor_pass.md`](skills/_shared/anchor_pass.md)), each re-anchoring the docx draft against one source of truth. The two `mock-*` anchors fire instead at `odoo-mock-design`'s pre-finish gate, against the generated mock package.
+The 17 anchors in [`_shared/anchors/`](skills/_shared/anchors/) are read-only drift-detectors, run in parallel by a skill's anchor pass (per [`_shared/anchor_pass.md`](skills/_shared/anchor_pass.md)), each against one source of truth. `odoo-create-mock` does not use them: its checks are scripts (`build.py`, `record.py`) and the consultant approving each criterion.
 
 | Anchor | Audits against |
 |---|---|
 | `principles-anchor` | [`_shared/principles.md`](skills/_shared/principles.md) — the 16 numbered principles |
-| `plan-structure-anchor` | the calling skill's own Output Contract (for write-specs: [`content_outline.md`](skills/odoo-write-specifications/reference/content_outline.md)) — required sections, ordering |
+| `plan-structure-anchor` | the calling skill's own Output Contract — required sections, ordering |
 | `troubleshooting-anchor` | [`_shared/troubleshooting.md`](skills/_shared/troubleshooting.md) — flags re-derived workarounds, missing refs |
 | `business-analyst-anchor` … `ux-ui-anchor` (×11) | the matching [`role_checklists/<role>.md`](skills/_shared/role_checklists/) file |
-| `mock-coverage-anchor` | the source brief/spec — every workflow step has a reachable screen; markers grounded in the brief |
-| `mock-fidelity-anchor` | the [`odoo-mock-design` catalog + style guide](skills/odoo-mock-design/reference/style_guide.md) — recognizably-Odoo styling + self-containment |
+| `migration-coverage-anchor`, `scaffolding-anchor`, `upgrade-coverage-anchor` | the skills `odoo-data-migration`, `odoo-plan-development` and `odoo-version-upgrade`, which are not in this Corpus; no skill here runs them |
 
 Findings come back as structured JSON with `severity` (`blocker` / `nit`), `tags` (deduped across anchors), and a concrete `suggestion`. The main Claude reconciles, presents blockers one at a time (per principle #10), patches the artifact, and finishes only when no blockers remain.
 
 ## Conventions
 
 - **Odoo.sh is the only target architecture** (P13). No detection, no per-architecture branching, no `instances/` tree, no version folder. Skills operate on the current `git` branch only — never ask "which branch?", never touch another. Every output path is relative to the Project Repo root at `/home/odoo/src/user`, the only writable tree.
-- **First-iteration plan mode** (P11). Every skill enters plan mode on invocation; the plan lands at `<repo_root>/plans/<instance>-<functionality>.md` (deterministic, never the harness's random slug). Use `skills-` or `repo-` as the synthetic prefix for plans with no specific Odoo instance.
+- **First-iteration plan mode** (P11). Every skill enters plan mode on invocation, except a documentation-only one such as `odoo-create-mock`; the plan lands at `<repo_root>/plans/<instance>-<functionality>.md` (deterministic, never the harness's random slug). Use `skills-` or `repo-` as the synthetic prefix for plans with no specific Odoo instance.
 - **One question at a time** (P10). Sequential asks, never batched — even when an outer Fixed Question looks multi-part.
 - **Necessity filter** (P12). Skip questions whose answers are inferable from invocation, conf, or pre-flight detection. Skipped questions land in the plan's `Assumptions` section; the user overrides anything wrong at `ExitPlanMode`.
 - **Confirm-before-destructive** (P4). Every DB write, IDE patch, `git push`, or filesystem mutation passes through an explicit `y/N` gate. The skill never assumes consent from prior approvals.
 - **Three-stage validation** (P2). A single passing build does not satisfy "done." Each skill exits only after stage 1 (static lint) + stage 2 (install/upgrade) + stage 3 (operational smoke) all pass independently.
 - **Troubleshooting-log discipline** (P6). `_shared/` owns the addon-implementation corpus at [`_shared/troubleshooting.md`](skills/_shared/troubleshooting.md); a skill with a materially different failure surface ships its own at `<skill>/reference/troubleshooting.md` — active lookup index, 4-line entries, monotonic IDs (never reused, even after archive), sectioned by failure surface, soft-capped at 250 lines / 35 entries. **Write gate**: a new entry only lands if the skills tree is git-cloned with push access OR not git-cloned at all; cloned-without-push runs surface the proposed entry to the user without writing (a write would be lost on the next `git pull`). Shared linter at [`_shared/scripts/_lint_troubleshooting.py`](skills/_shared/scripts/_lint_troubleshooting.py) — validates every skill's file from one source.
-- **`reference/` vs `reports/`.** A skill's `reference/` folder holds **canonical structure** — files the skill or its lint reads at runtime (content outlines, role checklists, styling tokens). A skill's `reports/` folder holds **snapshot artefacts** — point-in-time audits, evaluation reports, and improvement backlogs that inform future iterations but never gate behaviour. The distinction is important: when refactoring, `reference/` files demand updates in lockstep with the skill code; `reports/` files are stale-tolerant and re-run on demand. See [`odoo-write-specifications/reports/industry_standards_audit.md`](skills/odoo-write-specifications/reports/industry_standards_audit.md) for the canonical example.
+- **`reference/` vs `reports/`.** A skill's `reference/` folder holds **canonical structure** — files the skill or its lint reads at runtime (content outlines, role checklists, styling tokens). A skill's `reports/` folder holds **snapshot artefacts** — point-in-time audits, evaluation reports, and improvement backlogs that inform future iterations but never gate behaviour. The distinction is important: when refactoring, `reference/` files demand updates in lockstep with the skill code; `reports/` files are stale-tolerant and re-run on demand. See [`odoo-spreadsheet-report/reports/industry_standards_audit.md`](skills/odoo-spreadsheet-report/reports/industry_standards_audit.md) for an example.
 - **Version-aware content sectioning** (P14). Where a role checklist or anchor accumulates ≥ 3 patterns whose applicability is bounded by Odoo version (Odoo 17+, Enterprise edition only, …), section the file using subsections (`### Common (all supported versions)`, `### Odoo 17+`, `### Enterprise edition only (any supported Odoo version)`) under the existing standard headings. Below the threshold, inline tags suffice. See [`_shared/role_checklists/ux_ui.md`](skills/_shared/role_checklists/ux_ui.md) and [`_shared/anchors/ux-ui-anchor.md`](skills/_shared/anchors/ux-ui-anchor.md) for the worked example. The major-version refresh procedure lives in [`roadmaps/improvements.md`](roadmaps/improvements.md) (`release-cadence-runbook`).
 
 ## Roadmaps
@@ -272,25 +295,19 @@ Customer asks for something Odoo-shaped.
 ├─ Is the ask "build me a working addon"? ──── YES ─► STOP. Refer it.
 │                                                     (a new model, manifest, security, or controller is a
 │                                                      Major Change — the technical consultant's job. Offer
-│                                                      a handover, or scope it properly with write-specs.)
+│                                                      a handover, or scope it with /odoo-create-mock.)
 │
-├─ Is the ask "give me a written spec we can sign off"?
-│  (typically pre-development, often pre-contract) ─── YES ─► /odoo-write-specifications
-│                                                            (interview → docx at <repo>/specifications/)
-│                                                            (next step → hand off to the technical consultant)
-│
-├─ Is the ask "show me what it'll look like before we build"?
-│  (visual mockup of proposed screens, for stakeholder
-│   sign-off OR companion to the spec) ──────────── YES ─► /odoo-mock-design
-│                                                          (HTML + assets/, fully self-contained)
-│                                                          (often runs at the finish of write-specs)
+├─ Is the ask "agree on what we will build" or "show me what it'll look like"?
+│  (before development, often before the contract) ─── YES ─► /odoo-create-mock
+│                                                            (simple: for the customer; standard: for the
+│                                                             development ticket)
 │
 └─ Is the ask "build me a KPI dashboard / report"?
    (an Odoo Spreadsheet .osheet.json) ──────────── YES ─► /odoo-spreadsheet-report
                                                           (plans + validates by importing into the DB)
 ```
 
-**Common chain**: write-specifications → mock-design (optional, at finish line) → hand off to the technical consultant, who implements.
+**Common chain**: simple mock with the customer → standard mock with a developer → hand off to the technical consultant, who implements against the criteria.
 
 The skills don't replace each other — they're stages of the same customer journey, with hand-offs documented in each skill's Output Contract.
 
@@ -300,19 +317,19 @@ For a customer asking for a small custom addon (e.g. "let sales reps pick a lot 
 
 | Step | Skill | Output | Time |
 |---|---|---|---|
-| 1. Frame the problem + scope | `odoo-write-specifications` | `<repo>/specifications/<task-code> - <client> - <slug>/<docx>` — a signed-off functional spec | 30–60 min interview |
-| 2. *(Optional)* Visualise the proposed screens | `odoo-mock-design` (called from write-specs at finish line) | `<spec-folder>/mocks/index.html` + `assets/` — clickable mock | 5–10 min after the spec is done |
+| 1. Show the flow and agree on it | `odoo-create-mock`, simple | `<repo>/mocks/<slug>/<slug> - customer.html` and approved acceptance criteria | the questions, plus a few minutes to build |
+| 2. Add the technical decisions, with a developer | `odoo-create-mock`, standard, on the same mock | the developer link or `<slug> - developer.zip` for the ticket | the technical questions, in depth |
 | 3. Hand off for implementation | *(the technical consultant)* | the addon itself — built by them, outside this Corpus | their estimate |
 | 4. *(If KPI reporting is in scope)* Build a companion dashboard | `odoo-spreadsheet-report` | A `.osheet.json` imported into the DB and verified loadable | 20–40 min |
 
 Per-step entry point:
 
-- **Step 1**: type `/odoo-write-specifications` and answer Q1 (Task code). The skill walks the interview; at the end, optionally invokes step 2 inline.
-- **Step 2**: type `/odoo-mock-design`, or accept the prompt at the end of step 1.
-- **Step 3**: send the spec folder to the technical consultant. Building the addon is a Major Change — it is theirs, not yours.
+- **Step 1**: type `/odoo-create-mock` with a description, a text file or a module, and choose *Simple*.
+- **Step 2**: type `/odoo-create-mock mocks/<slug>` and choose *Standard*. Only the technical questions are asked.
+- **Step 3**: put the developer link or zip in the ticket; the developer runs `/odoo-acceptance <link or path>`. Building the addon is a Major Change — it is the technical consultant's, not yours.
 - **Step 4**: type `/odoo-spreadsheet-report`. The skill asks for the report shape and validates the JSON imports cleanly.
 
-Each skill is independently invokable — you can start at step 3 if the spec already exists, or run step 4 standalone if there's no addon to build.
+Each skill is independently invokable — you can start at step 3 if an approved mock already exists, or run step 4 standalone if there's no addon to build.
 
 ## What's in each skill's `samples/` and `reports/`
 
@@ -321,8 +338,7 @@ For every skill, two reference artefacts ship alongside the SKILL.md:
 | Skill | `reference/samples/` (what good output looks like) | `reports/` (audit / calibration) |
 |---|---|---|
 | `odoo-spreadsheet-report` | [STRUCTURE.md + 2 `.osheet.json`](skills/odoo-spreadsheet-report/reference/samples/) — concrete dashboard JSON examples | [industry_standards_audit.md](skills/odoo-spreadsheet-report/reports/industry_standards_audit.md) — vs Stephen Few / Tufte / Material / Knaflic |
-| `odoo-write-specifications` | [reference_pattern.md](skills/odoo-write-specifications/reference/samples/reference_pattern.md) — annotated walk-through of a spec docx | [industry_standards_audit.md](skills/odoo-write-specifications/reports/industry_standards_audit.md) — vs IEEE 830 / BABOK / Agile / Volere |
-| `odoo-mock-design` | [reference_pattern.md](skills/odoo-mock-design/reference/samples/reference_pattern.md) — annotated walk-through of a mock package | [industry_standards_audit.md](skills/odoo-mock-design/reports/industry_standards_audit.md) — vs WCAG / Material / Atomic Design / self-containment |
+| `odoo-create-mock` | [example_mock.json](skills/odoo-create-mock/reference/example_mock.json) — a complete mock definition | — |
 
-Read the relevant `reference_pattern.md` once before invoking the skill for the first time — it shows what the skill's output should look like at the density and fidelity target. The `reports/industry_standards_audit.md` is consulted when you need to justify a structural decision against a named framework.
+The `reports/industry_standards_audit.md` is consulted when you need to justify a structural decision against a named framework.
 

@@ -231,8 +231,8 @@ output folder — does not need plan mode. The user gets visible progress
 question-by-question instead of an `ExitPlanMode`-cliff payoff. The exemption
 is narrow: it applies only when (a) every write is inside the skill's own
 output folder, (b) no DB or module install happens at any point, and (c) the
-artifact is documentation, not deployable code. `odoo-write-specifications` is the
-canonical case — see its SKILL.md for the documented carve-out. Skills that
+artifact is documentation, not deployable code. `odoo-create-mock` is the
+closest case: installing a missing app, its one database change, has its own question. Skills that
 qualify must justify the exemption inline in their SKILL.md and replace the
 plan-mode gate with an end-of-interview anchor pass (or equivalent quality
 review) that the user can accept or reject without an `ExitPlanMode` call.
@@ -313,7 +313,7 @@ After probing, surface the inferred architecture to the user (in the plan file u
 
 Each skill defines its own per-architecture branches; the shared rule is only that detection-and-confirmation happens first, and that **no Local-flavoured action runs until the architecture is confirmed Local**.
 
-**Documentation-only skills are exempt.** A skill that produces only a documentation artifact (e.g. `odoo-write-specifications` emits a `.docx`) does not need architecture detection — the host architecture doesn't affect the artifact's shape or content. Such skills document the exemption inline in their SKILL.md and skip Q0. The spec *content* may still mention target architecture; that's authored by the user during the interview, not detected by the skill.
+**Documentation-only skills are exempt.** A skill that produces only a documentation artifact (e.g. `odoo-create-mock` writes a mock and its criteria) does not need architecture detection — the host architecture doesn't affect the artifact's shape or content. Such skills document the exemption inline in their SKILL.md and skip Q0. The spec *content* may still mention target architecture; that's authored by the user during the interview, not detected by the skill.
 
 **Safety-net handoff pattern.** A skill that detects an architecture for which it hasn't yet implemented a full branch must not fall back to Local. Instead, every safety-net branch follows the same four-step shape — each SKILL.md lists only its own skill-specific questions in step 2:
 
@@ -356,7 +356,6 @@ The audience is functional consultants — they should never need to `git checko
 - Troubleshooting files (`<skill>/reference/troubleshooting.md`) — already follow this convention via dedicated `## Version-specific — Odoo X` sections and per-entry `Applies: <version>` lines.
 
 **Does NOT apply to calibration-snapshot artifacts**:
-- Mock-design's `reference/` catalog files (`style_guide.md`, `field_placement.md`, `view_types.md`, `interactions.md`, `REFRESH.md`) — the entire catalog represents one Odoo major version end-to-end. Per-version sectioning would fork every file; the discipline instead is a wholesale catalog refresh per [`odoo-mock-design/reference/REFRESH.md`](../../odoo-mock-design/reference/REFRESH.md) on each major bump.
 - `reports/industry_standards_audit.md` per skill — point-in-time audits, stale-tolerant by design (per [README § Conventions](../../README.md) `reference/` vs `reports/` distinction). Re-run on demand against the new version rather than sectioned in-file.
 - SKILL.md files — describe the *process*, not version-specific patterns. Version-bound content belongs in the role checklists / reference assets the SKILL.md links to.
 

@@ -19,8 +19,7 @@ into the delivery lifecycle, **whether an existing skill in the inventory could
 already cover the work and why a separate skill is the right answer instead of
 an extension**, and a **likelihood** we build it.
 
-The current suite covers: **specify** (`odoo-write-specifications`) →
-**visualise** (`odoo-mock-design`) → **build code** (`odoo-plan-development`) →
+The current suite covers: **agree and visualise** (`odoo-create-mock`) → **build code** (`odoo-plan-development`) →
 **build KPI reports** (`odoo-spreadsheet-report`). The gaps below are what that
 lifecycle does *not* yet cover.
 
@@ -60,14 +59,13 @@ the resulting state via `odoo-bin shell` (toggle on, field visible, rule fires) 
 the same "validate against a live DB" loop `odoo-spreadsheet-report` uses for
 import.
 
-**Slots in.** The target when `odoo-write-specifications` Check 2 picks option (a)
+**Slots in.** The target when `odoo-create-mock` finds that the answer is
 *"use standard Odoo as-is, configuration only"*, or when the Studio-first doctrine
 concludes no code is needed.
 
 **Could an existing skill cover this?** Partially. The consultant + solution-
 architect + ux-ui role checklists actively push *"Studio-first; custom code is
-the fallback,"* and `odoo-write-specifications` Check 2 has an explicit
-"configuration only" off-ramp. But no skill currently *executes* the
+the fallback,"* and `odoo-create-mock` checks standard Odoo first. But no skill currently *executes* the
 configuration — the spec describes the changes, the role checklists tell you to
 prefer config, and `odoo-plan-development` then builds a custom addon. The
 execution gap sits between spec and code.
@@ -135,7 +133,7 @@ tests, how to record pass / fail, how to file defects; (c) a **result
 document** — the same test-case list with the pass / fail / notes columns
 already filled in from the skill's own pre-validation run, plus a
 one-page summary the customer signs against. Deliverable format is
-docx (mirrors `odoo-write-specifications`), optionally with an xlsx
+docx , optionally with an xlsx
 test-tracker for progress reporting during the customer's own run.
 
 **Validates by.** Running every test case's steps against the built
@@ -157,7 +155,7 @@ customer's UAT actually runs against.
 produces a **developer-facing** testing manual (Stage 3 smoke: `odoo-bin`
 commands, ACL boundary checks, `env['<model>'].search([], limit=1)`) —
 the audience is the developer verifying operational health, not the
-customer verifying business acceptance. `odoo-write-specifications`
+customer verifying business acceptance. `odoo-create-mock`
 produces the **acceptance criteria** (via the BA role checklist) but
 stops at the criteria; it never translates them into executable step-
 by-step test cases in business language, and it never runs them. The
@@ -189,7 +187,7 @@ suite creates, recurs in nearly every engagement.
 
 ## `odoo-manual-design` — end-user manual / training walkthrough — **Medium**
 
-**What.** Sibling of `odoo-mock-design`. Same self-contained interactive HTML
+**What.** Sibling of `odoo-create-mock`. Same self-contained interactive HTML
 output (a `manuals/`-style folder with per-step screens + walkthrough bar), but
 the per-step screen markup is *captured from a running Odoo instance* rather
 than composed from the baked catalog. The skill drives a headless Chromium
@@ -203,17 +201,17 @@ open over `file://`.
 **Validates by.** Re-running the capture against the live instance and diff-
 matching each step's snapshot against the current screen (same DOM shape +
 same screenshot under a fixed viewport). The output also passes
-`odoo-mock-design`'s `_lint_mock.py` self-containment lint (no external
+`odoo-create-mock`'s `_lint_mock.py` self-containment lint (no external
 references, no absolute URLs, no escapes out of the package root).
 
 **Slots in.** The end-user training / handover phase, post-build. Pairs with
-`odoo-mock-design` as the *as-built* counterpart to mock-design's *as-proposed*
+`odoo-create-mock` as the *as-built* counterpart to mock-design's *as-proposed*
 artifact: the mock shows what was sold, the manual shows what was shipped.
 Useful for onboarding training, customer success handoffs, post-go-live
 documentation, and audit trails of "what the UI looked like on the day of
 launch."
 
-**Could an existing skill cover this?** No. `odoo-mock-design` produces
+**Could an existing skill cover this?** No. `odoo-create-mock` produces
 *designed* screens composed from the baked catalog — useful before the build
 exists, deliberately unfaithful to the running instance (the catalog tracks
 Odoo majors, not your tenant's exact data and configuration). The
@@ -228,7 +226,7 @@ click-path vs catalog fragments). Different validation (snapshot diff against
 live vs the catalog's pre-finish anchor pass). Different fidelity contract
 (faithful-to-instance vs recognisably-Odoo). Different decay profile
 (re-capture on every UI change in the tenant vs catalog refresh on Odoo major
-bumps). Folding into `odoo-mock-design` would conflate two distinct outputs —
+bumps). Folding into `odoo-create-mock` would conflate two distinct outputs —
 *"here is how it could look"* vs *"here is how it actually looks today"* —
 under one entry point, and the catalog discipline (the mock-design's whole
 value) would have to coexist with a code path that bypasses it entirely.
@@ -236,7 +234,7 @@ value) would have to coexist with a code path that bypasses it entirely.
 **Why Medium.** Common ask once a deployment is live (every onboarding wants
 some form of "click-through me" walkthrough), and a clean pattern match to
 mock-design. Lower than High because:
-(a) `odoo-mock-design` + the documentation role checklist already cover most
+(a) `odoo-create-mock` + the documentation role checklist already cover most
 engagements' needs without instance plumbing;
 (b) the implementation is heavier than mock-design — Chromium driver, DOM
 snapshot pipeline, computed-CSS inliner, asset bundler, token redaction,
@@ -431,8 +429,7 @@ highest-value knowledge without needing a driver skill on top.
 
 ## Deliberately out of scope (considered, not planned)
 
-- **Estimation / SoW / pricing.** Commercial, and `odoo-write-specifications`'
-  `content_outline.md` explicitly excludes cost from specs. A pricing skill would
+- **Estimation / SoW / pricing.** Commercial, and criteria say what is built, not what it costs. A pricing skill would
   cut against that boundary.
 - **Standalone test-authoring (unit / tour suites).** Refers to *developer-
   written automated* tests (pytest / `HttpCase.start_tour`).

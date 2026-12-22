@@ -67,7 +67,7 @@ mechanical, surfacing convention drift.
 **Risks introduced.** A template can ossify decisions that should evolve.
 Each future structural change must update the template too — a small but
 real maintenance tax. Skills that legitimately need to deviate from the
-template (e.g. `odoo-write-specifications` already skips plan mode) need
+template (e.g. `odoo-create-mock` already skips plan mode) need
 explicit carve-outs documented in their SKILL.md.
 
 **Risks capped.** Convention drift between skills (the new 5th skill goes

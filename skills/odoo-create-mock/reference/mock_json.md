@@ -1,0 +1,81 @@
+# mock.json
+
+A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sales).
+
+## The agreement
+
+| Key | Content |
+|---|---|
+| `title`, `summary`, `solution` | Name, the need in one sentence, the expected solution in one sentence |
+| `type`, `version`, `kind` | `simple` or `standard`; `"19.0"`; `customer module` or `POC` |
+| `approved`, `revision`, `revisions` | Date the consultant approved, number, list of changes |
+| `criteria` | `id` (AC-001), `given`, `when`, `then`, `must_not`; standard: `check` (`auto`, `flow`, `manual`); `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it |
+| `decisions` | The interview, never in the customer copy: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Standard: every area of [`questions.md`](questions.md) at least once |
+| `links` | Address of the published developer page |
+| `not_applicable`, `out_of_scope` | Lists of short sentences |
+| `technical` | Standard only, never in the customer copy. Lists: `standard`, `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
+
+## What the solution adds
+
+| Key | Content |
+|---|---|
+| `modules` | Apps that must be installed |
+| `models` | `{"model": "x_request", "label": "…"}`: new models, `x_` names |
+| `fields` | `model`, `name` (`x_…`), `label`, `type`, `help`, `selection` (`[["a", "A"]]`), `relation`, `relation_field`, `required` |
+| `views` | `{"inherit": "<xmlid>", "arch": …}` to extend, `{"model", "type", "arch"}` for a new one. Write `<list>`; 17.0 is converted |
+| `menus` | `{"name", "parent": "<menu xmlid>", "action": "<key>"}` |
+| `highlight_buttons`, `highlight_fields` | Outlined as additions. Fields in `fields` always are |
+
+## What is shown
+
+| Key | Content |
+|---|---|
+| `apps` | Root menu xmlids. Other apps are left out; menus of these apps that have no action answer "not part of the mock" |
+| `actions` | `"key": {"xmlid": …}` or `{"name", "model"}`, plus `views` (`list`, `kanban`, `form`), `view_ids` (`{"form": "<xmlid>"}`), `target: "new"` for a popup, `domain`, `context`, `app` |
+| `records` | `{"model": [{…}]}`, in the order needed. A many2one is a name (created if missing), a one2many a list of objects, a many2many a list of names. `_key` names a record without a usable name |
+| `user`, `company`, `today` | Invented names; the date used by `today()` |
+| `steps` | See below |
+
+A step: `title`, `text`, `criteria`, `action`, and one of `record` (name), `new: true`, or `view` (`list`, `kanban`).
+`data` changes sample records first: `[{"model", "record", "values"}]`; every step starts again from `records`.
+`do` lists what the reader does, in order, each with an optional `then` (text shown after):
+`{"click": at}`, `{"fill": at, "value": …}`, `{"pick": at, "value": …}` (choice lists).
+`notes`: `{"at", "text", "technical"}`, at most 2 or 3 a step.
+
+`at` is `field:<name>`, `button:<method>`, `tab:<label>`, `record:<text in the row or card>`, `text:<label>` or a CSS selector.
+
+## How it behaves
+
+Expressions are JavaScript. `r` is the record (`r.partner_id.name`, `r.order_line`), `parent` the record a popup was opened
+from. Helpers: `sum(rows, "field")`, `money(n)`, `today()`, `next()`, `records("model")`.
+
+| Key | Content |
+|---|---|
+| `defaults` | `{"model": {"field": value}}` for new records; `"=…"` is an expression |
+| `wizard_defaults` | The same for a popup, with `parent` |
+| `compute` | `{"model": {"field": "expression"}}`: recomputed on every change, lines before their document |
+| `onchange` | `{"model": {"changed field": {"field": "expression"}}}` |
+| `buttons` | Rules by `model` and `method`; the first whose `when` is true applies |
+| `answers` | Fixed reply for a server call: `{"model.method": …}` |
+
+A button rule: `error` (text with `${…}`), `set`, `set_parent`, `create` (`{"model", "values"}`), `open` (action key, with
+`record` for an existing one), `notify`, `close: true`. Method `save` with an `error` refuses a save.
+
+## Problems
+
+| Message | Fix |
+|---|---|
+| `BUTTON … has no rule` | Add it to `buttons`, also for standard buttons such as `action_confirm` |
+| `UNANSWERED … model method` | Read that Python method and put a reply of the same shape in `answers` (dashboards do this) |
+| `Odoo marks … as missing or invalid` | Give the field a value in `records` or `defaults` |
+| `nothing found for …` | The field or button is not on the screen: check `invisible` and `readonly` in the view |
+| `no <model> "<name>"` | `record` must match a name in `records` |
+| `EXPRESSION …` | Error in the JavaScript |
+| `ERROR …`, `STEP …` | A widget got a value of the wrong shape. Usually a field that needs a value, or a missing answer |
+
+Seen on the screenshots:
+
+- **A field cannot be edited**: its `readonly` depends on a computed flag. Set the flag (`product_updatable: true`).
+- **An empty column or banner**: another field feeds it. Find it in the exported view, `_work/data.json` > `views`
+  (in 20.0 the order line text is `label`).
+- **Totals**: `tax_totals` is built from `amount_untaxed` and `amount_total`; compute both.

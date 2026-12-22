@@ -24,7 +24,7 @@ produce a **Document**, or **Refer**. Assess out loud, in order.
 
 **First: does this need code at all?** A request to scope new work, explain a
 proposed workflow, visualise screens, or answer a reporting question needs no
-addon change. That is the **Document** exit — a Spec Folder, a mock, or a
+addon change. That is the **Document** exit — a mock with acceptance criteria, or a
 spreadsheet report. It is real work you own, not a consolation prize, and it
 never touches deployable code. See the Skills table.
 
@@ -49,7 +49,7 @@ digraph guardrail {
     req      [shape=oval,  label="Client request"];
     assess   [shape=box,   label="Analyse & clarify\n(ask, never assume)"];
     code     [shape=diamond, label="Needs code?"];
-    doc      [shape=box,   label="DOCUMENT — spec folder,\nmock, or spreadsheet report"];
+    doc      [shape=box,   label="DOCUMENT — mock with criteria,\nor spreadsheet report"];
     small    [shape=diamond, label="Small?"];
     allowed  [shape=diamond, label="In my allowed area?"];
     arch     [shape=diamond, label="Preserves architecture?"];
@@ -122,12 +122,12 @@ digraph guardrail {
 3. Offer a **handover**: the client's intent, and the models / fields / security
    it would touch. Save it as `handovers/<short-name>.md` — a doc, not code.
 
-**Handover or Spec Folder?** A **Handover** is reactive and takes minutes — you
+**Handover or mock?** A **Handover** is reactive and takes minutes — you
 were stopped mid-task and you are recording what was already in flight so the
-work is not lost. A **Spec Folder** is proactive and takes an interview — the
+work is not lost. A **mock** is proactive and takes an interview — the
 client is scoping genuinely new work that nobody has started. If you are
 stopping something, write a Handover. If you are starting something, run
-`odoo-write-specifications`.
+`odoo-create-mock`.
 
 ## Admitting a new skill to the Corpus
 
@@ -168,8 +168,7 @@ deployable code, so the Guardrail permits them fully:
 
 | Skill | Loads when | Writes to |
 |---|---|---|
-| `odoo-write-specifications` | scoping genuinely new work — a signed-off `.docx` functional spec | `specifications/` |
-| `odoo-mock-design` | visualising proposed screens as a click-through mock | `<spec-folder>/mocks/` or `mocks/` |
+| `odoo-create-mock` | scoping or showing genuinely new work — agreed acceptance criteria and a click-through mock on real Odoo screens | `mocks/` |
 | `odoo-spreadsheet-report` | a KPI / dashboard request answerable over standard models | `spreadsheet_reports/` |
 
 Reach for the Document exit *before* concluding a request must be referred. A

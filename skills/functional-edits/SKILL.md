@@ -19,8 +19,8 @@ cooperate and give good UX.
 Assess out loud:
 
 1. **Needs code at all?** If the ask is to scope new work, visualise screens, or
-   answer a reporting question, it takes the **Document** exit — `odoo-write-specifications`,
-   `odoo-mock-design`, `odoo-spreadsheet-report`. That is yours; don't refer it.
+   answer a reporting question, it takes the **Document** exit — `odoo-create-mock`,
+   `odoo-spreadsheet-report`. That is yours; don't refer it.
 2. **Small?** field · constraint · short compute (~2–5 lines) · action button
    wired to an existing method/action · **Cosmetic View Edit** · label / filter /
    report / translation tweak. NOT a new model, new logic, or a rewrite.
@@ -69,7 +69,7 @@ The file-type conventions load automatically: **odoo-python** (model/wizard),
 
 A Handover is reactive — you were stopped and you are preserving work in flight.
 If instead the client is scoping something new that nobody has started, that's a
-**Spec Folder**: run `odoo-write-specifications`.
+**mock** with acceptance criteria: run `odoo-create-mock`.
 
 ## Never
 
