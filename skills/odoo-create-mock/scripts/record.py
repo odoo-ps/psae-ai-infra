@@ -31,13 +31,13 @@ class Chrome:
     def __init__(self):
         """In its own sandbox where the machine allows that; some containers do not."""
         try:
-            self.start([])
+            self.start([], 30)
         except (RuntimeError, OSError):
             self.close()
             print('Chrome cannot use its own sandbox on this machine, running without it')
             self.start(['--no-sandbox'])
 
-    def start(self, extra):
+    def start(self, extra, patience=180):
         binary = next((p for p in map(shutil.which, CHROMES) if p), None)
         if not binary:
             sys.exit('Chrome is not installed here: the copies to share cannot be recorded. The live copy still works.')
@@ -52,12 +52,12 @@ class Chrome:
         self.process = subprocess.Popen(
             [binary, '--headless=new', '--remote-debugging-pipe', '--no-first-run', '--disable-gpu', '--hide-scrollbars', '--host-resolver-rules=MAP * ~NOTFOUND',
              '--disable-dev-shm-usage', '--window-size=1440,900', '--user-data-dir=' + self.profile, *extra, 'about:blank'],
-            preexec_fn=wire, close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            preexec_fn=wire, start_new_session=True, close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(to_read)
         os.close(to_write)
         os.set_blocking(self.back, False)
         self.buffer, self.count, self.session = b'', 0, None
-        target = self.send('Target.createTarget', url='about:blank')['targetId']
+        target = self.send('Target.createTarget', wait=patience, url='about:blank')['targetId']
         self.session = self.send('Target.attachToTarget', targetId=target, flatten=True)['sessionId']
         self.send('Page.enable')
         self.send('Network.enable')
@@ -85,6 +85,8 @@ class Chrome:
                     raise RuntimeError('Chrome stopped')
                 self.buffer += chunk
             except BlockingIOError:
+                if self.process.poll() is not None:   # a helper process can keep the pipe open after Chrome itself is gone
+                    raise RuntimeError('Chrome stopped')
                 time.sleep(0.01)
         raise RuntimeError('%s took more than %s s' % (method, wait))
 
@@ -109,13 +111,42 @@ class Chrome:
             handle.write(base64.b64decode(image))
 
     def close(self):
-        self.process.terminate()
-        self.process.wait(10)
+        for stop in (signal.SIGTERM, signal.SIGKILL):   # with its helpers, which have the same group
+            try:
+                os.killpg(self.process.pid, stop)
+                self.process.wait(10)
+                break
+            except ProcessLookupError:
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        for pipe in (self.to, self.back):
+            os.close(pipe)
         for _ in range(20):   # its helper processes write for a moment longer
             shutil.rmtree(self.profile, ignore_errors=True)
             if not os.path.exists(self.profile):
                 break
             time.sleep(0.1)
+
+
+def sheets(shots, names):
+    """The new screenshots four to an image, so that they are read in a few looks. Without Pillow: the screenshots themselves."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return names
+    made = []
+    for at in range(0, len(names), 4):
+        some = names[at:at + 4]
+        sheet = Image.new('RGB', (2000, 1300 if len(some) > 2 else 650), '#333')
+        for place, name in enumerate(some):
+            x, y = place % 2 * 1000, place // 2 * 650
+            with Image.open(os.path.join(shots, name)) as shot:
+                sheet.paste(shot.resize((996, 622), Image.LANCZOS), (x + 2, y + 26))
+            ImageDraw.Draw(sheet).text((x + 8, y + 7), name, fill='white')
+        made.append('sheet-%d.jpg' % (at // 4 + 1))
+        sheet.save(os.path.join(shots, made[-1]), quality=85)
+    return made
 
 
 PIECES = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|url\([^)"\']*\)|/\*.*?\*/|[{};]', re.S)
@@ -182,7 +213,7 @@ def styles_used(chrome, css, frames):
 
 # What the first page says, not what the screens show: a change here plays no step again
 NOT_ON_SCREENS = {'title', 'summary', 'solution', 'type', 'kind', 'approved', 'revision', 'revisions', 'criteria', 'not_applicable', 'out_of_scope', 'decisions',
-                  'technical', 'links', 'steps'}
+                  'technical', 'links', 'steps', 'design_review'}
 # Let animations end instead of guessing how long they take; one that never ends, such as a spinner, is not waited for
 SETTLE = '''await new Promise(r => setTimeout(r, 50));
     await Promise.race([new Promise(r => setTimeout(r, 2000)), Promise.allSettled(document.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished))]);
@@ -287,7 +318,8 @@ def main(folder, everything=False):
         single = customer + '.html'
         build.write(single, build.html(mock['title'], css, [
             build.script('window.MOCK_PAGE=%s;window.MOCK_FRAMES=%s;' % (build.as_js(page), build.as_js(frames))),
-            build.script(build.read(build.HERE, 'shell.js')), build.script(build.read(build.HERE, 'review.js'))], build.RECORDED_CSP, recorded=True))
+            build.script(build.read(build.HERE, 'shell.js')), build.script(build.read(build.HERE, 'review.js')),
+            build.script(build.read(build.HERE, 'sticky.js'))], build.RECORDED_CSP, recorded=True))
         if os.path.getsize(single) > build.TOO_BIG:
             os.remove(single)
             build.write_folder(customer, mock, page, frames, css, False)
@@ -310,7 +342,7 @@ def main(folder, everything=False):
     finally:
         chrome.close()
     if kept['unseen']:   # also those of a run that was stopped
-        print('LOOK AT the new screenshots: %s' % ' '.join(kept['unseen']))
+        print('LOOK AT the new screens: %s' % ' '.join(sheets(shots, kept['unseen'])))
         kept['unseen'] = []
         save()
     print('customer:  %s\ndeveloper: %s (first page %d KB) and %s.zip\n%s screens, screenshots in %s' % (

@@ -1,6 +1,6 @@
 # Questions
 
-One question per `AskUserQuestion`, with 2 to 4 options taken from the case at hand, the recommended one first. Never ask what
+Up to 4 questions per `AskUserQuestion` when no answer changes another one, each with 2 to 4 options taken from the case at hand, the recommended one first. Never ask what
 the input, the code, the database or an earlier answer already settles: say what you took from it instead. "Depends on the
 company" is an answer: it becomes a setting.
 

@@ -75,7 +75,7 @@ skills/
 │       ├── build.py             ← checks mock.json, writes criteria.md and the live copy
 │       ├── record.py            ← plays every step in headless Chrome, writes the customer and developer copies
 │       ├── open_mock.py         ← continues an earlier mock from its developer zip or folder
-│       ├── read_comments.py     ← takes the comments out of a returned file and shows them on our own copy
+│       ├── read_comments.py     ← takes the notes out of a returned file and shows them on our own copy
 │       ├── find_existing.py     ← lists the project's own modules and psae-internal, with the models they touch
 │       └── expression.js, client.js, client_service.js, shell.js, shell.css, review.js, sticky.js  ← go into the page
 ├── functional-edits/            ← skill: judge small-vs-refer, then make the smallest edit
@@ -192,15 +192,16 @@ the developer needs it installed.
 
 **5. Collect feedback.** There are three ways, each on purpose:
 
-- **Customer copy: Comment.** The customer clicks a spot, writes, presses **Save file** and sends that file back. The comments are inside
-  it. **Never open a returned file**, it could have been changed on the way: upload it and give it to Claude, which takes out only the
-  comments and shows them, numbered on the screens, in a copy of our own file. Nothing changes until the consultant decides.
+- **Customer copy: Sticky note.** The customer clicks a spot, writes a note, presses **Save file** and sends that file back. Open it, press
+  **Copy notes** and paste the text into Claude: every note comes with its step, screen, field or button and the criteria of that step.
+  Nothing changes until the consultant decides. **Not sure who a file comes from? Don't open it**, it could have been changed on the way:
+  upload it and give it to Claude, which takes out only the notes and shows them in a copy of our own file.
 - **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
   changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
   Without a link, the list can be copied and pasted into the session.
 - **Developer link: Sticky note.** Yellow notes that colleagues leave for each other anywhere on the mock. They show who wrote them, stay on
   the page through updates until somebody deletes them, and are not sent to Claude. Writing them needs Contributor access to the page;
-  Viewers can read them. In the zip, notes stay in your own browser. The customer copy does not have them.
+  Viewers can read them. In the zip, notes stay in your own browser.
 
 **6. Continue later, also someone else's mock.** Consultants have no git access and an Odoo.sh container is temporary, so the developer
 zip is the copy that lasts: download it from the Odoo.sh editor after every round and keep it with the ticket. To continue, upload it in

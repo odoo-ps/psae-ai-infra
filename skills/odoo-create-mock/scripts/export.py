@@ -161,6 +161,18 @@ def export_session(env):
     return {k: v for k, v in session.items() if k in SESSION_KEYS}, menus
 
 
+def export_currency(env, session, code):
+    """The currency on the screens. One that is not active here is only added to what the page gets: nothing changes in the database."""
+    currency = env.company.currency_id
+    if code:
+        currency = env['res.currency'].sudo().with_context(active_test=False).search([('name', '=', code)], limit=1)
+        if not currency:
+            raise ValueError('currency: Odoo has no currency %s' % code)
+    session['currencies'] = {**(session.get('currencies') or {}), str(currency.id): {
+        'name': currency.name, 'symbol': currency.symbol, 'position': currency.position, 'digits': [69, currency.decimal_places]}}
+    return currency.id
+
+
 def export_menus(env, menus, mock):
     """Only the apps the mock shows. Their other menus stay visible and answer 'not part of this mock'."""
     roots = [str(env.ref(x).id) for x in mock['apps']]
@@ -255,10 +267,14 @@ def private_names(env):
              env['ir.config_parameter'].sudo().search([('key', '=', 'web.base.url')]).value}
     generic = {'admin', 'administrator', 'odoobot', 'public user', 'default', 'user', 'demo', 'portal', 'my company', 'yourcompany',
                'default user template', 'portaltemplate', 'portal user template', 'mitchell admin', 'marc demo', '__system__',
-               'false', 'odoo', 'http://localhost:8069', 'example company', 'demo user', 'public'}
+               'false', 'odoo', 'http://localhost:8069', 'example company', 'demo user', 'public',
+               'ask ai'}   # also a button in Odoo's own menu bar
     names |= {short(n) for n in companies.mapped('name')}
     # contacts of more than one word; the ones that Odoo itself ships are no secret
     shipped = set(env['ir.model.data'].sudo().search([('model', '=', 'res.partner')]).filtered(lambda d: is_standard(d.module)).mapped('res_id'))
+    if 'ai.agent' in env:   # Odoo makes a contact for each of its own AI agents, without an XML ID on the contact
+        agents = env['ir.model.data'].sudo().search([('model', '=', 'ai.agent')]).filtered(lambda d: is_standard(d.module)).mapped('res_id')
+        shipped |= set(env['ai.agent'].sudo().with_context(active_test=False).browse(agents).exists().partner_id.ids)
     partners = [p for p in env['res.partner'].sudo().with_context(active_test=False).search_read([], ['name'], limit=50000) if p['id'] not in shipped]
     contacts = {n for p in partners if p['name'] for n in (p['name'], short(p['name'])) if ' ' in n.strip()}
 
@@ -294,11 +310,12 @@ def main(env):
         actions, views, info = export_actions(env, mock)
         fields, rec_names = export_fields(env, set(info), mock)
         session, menus = export_session(env)
+        currency = export_currency(env, session, mock.get('currency'))
         shown_menus = export_menus(env, menus, mock)
         data = {
             'major': MAJOR, 'enterprise': 'web_enterprise' in installed, 'actions': actions, 'views': views, 'fields': fields, 'model_info': info,
             'rec_names': rec_names, 'session': session, 'menus': shown_menus,
-            'currency_id': env.company.currency_id.id, 'custom': custom_parts(env, mock, views, set(info), shown_menus),
+            'currency_id': currency, 'custom': custom_parts(env, mock, views, set(info), shown_menus),
         }
         env.cr.rollback()   # give the tables free before writing the files
         os.makedirs(WORK, exist_ok=True)

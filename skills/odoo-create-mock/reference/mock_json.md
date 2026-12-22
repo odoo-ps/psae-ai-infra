@@ -11,6 +11,7 @@ A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sal
 | `approved`, `revision`, `revisions` | Date the consultant approved, number, list of changes |
 | `criteria` | `id` (AC-001), `given`, `when`, `then`, `must_not`; standard: `check` (`auto`, `flow`, `manual`); `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it |
 | `decisions` | The interview, never in the customer copy: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Standard: every area of [`questions.md`](questions.md) at least once |
+| `design_review` | `{"date", "verdict", "findings": [{"finding", "outcome"}]}`: what the reviewer of [`design_reviewer.md`](design_reviewer.md) said and what you did with it. `verdict`: `good`, `changed`, or `not possible: <reason>`. Never in the customer copy |
 | `links` | Address of the published developer page |
 | `not_applicable`, `out_of_scope` | Lists of short sentences |
 | `technical` | Standard only, never in the customer copy. Lists: `standard`, `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
@@ -20,11 +21,11 @@ A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sal
 | Key | Content |
 |---|---|
 | `modules` | Apps that must be installed |
-| `models` | `{"model": "x_request", "label": "…"}`: new models, `x_` names |
+| `models` | `{"model": "x_request", "label": "…", "instead_of": "…"}`: new models, `x_` names. `instead_of`: the standard document that comes closest, and why it is not enough ([`standard_first.md`](standard_first.md)) |
 | `fields` | `model`, `name` (`x_…`), `label`, `type`, `help`, `selection` (`[["a", "A"]]`), `relation`, `relation_field`, `required` |
 | `views` | `{"inherit": "<xmlid>", "arch": …}` to extend, `{"model", "type", "arch"}` for a new one. Write `<list>`; 17.0 is converted |
 | `menus` | `{"name", "parent": "<menu xmlid>", "action": "<key>"}` |
-| `highlight_buttons`, `highlight_fields` | Outlined as additions. Fields in `fields` always are |
+| `highlight_buttons`, `highlight_fields` | Outlined as additions. Fields in `fields` always are: a new table gets one frame, a new column in an existing table only its header |
 
 ## What is shown
 
@@ -34,6 +35,7 @@ A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sal
 | `actions` | `"key": {"xmlid": …}` or `{"name", "model"}`, plus `views` (`list`, `kanban`, `form`), `view_ids` (`{"form": "<xmlid>"}`), `target: "new"` for a popup, `domain`, `context`, `app` |
 | `records` | `{"model": [{…}]}`, in the order needed. A many2one is a name (created if missing), a one2many a list of objects, a many2many a list of names. `_key` names a record without a usable name |
 | `user`, `company`, `today` | Invented names; the date used by `today()` |
+| `currency` | Code such as `"AED"`; without it the currency of this database. Never create or change a company for this |
 | `steps` | See below |
 
 A step: `title`, `text`, `criteria`, `action`, and one of `record` (name), `new: true`, or `view` (`list`, `kanban`).
@@ -62,6 +64,12 @@ from. Helpers: `sum(rows, "field")`, `money(n)`, `today()`, `next()`, `records("
 
 A button rule: `error` (text with `${…}`), `set`, `set_parent`, `create` (`{"model", "values"}`), `open` (action key, with
 `record` for an existing one), `notify`, `close: true`. Method `save` with an `error` refuses a save.
+
+Reply for the dashboard above the purchase list in 19.0 (another version: read `retrieve_dashboard` in `purchase`, the shape differs). Use figures that fit the records:
+
+```json
+"answers": {"purchase.order.retrieve_dashboard": {"global": {"draft": {"all": 3, "priority": 0}, "sent": {"all": 0, "priority": 0}, "late": {"all": 0, "priority": 0}, "not_acknowledged": {"all": 0, "priority": 0}, "late_receipt": {"all": 0, "priority": 0}, "days_to_order": 2}, "my": {"draft": {"all": 3, "priority": 0}, "sent": {"all": 0, "priority": 0}, "late": {"all": 0, "priority": 0}, "not_acknowledged": {"all": 0, "priority": 0}, "late_receipt": {"all": 0, "priority": 0}, "days_to_order": 2}, "days_to_purchase": 3}}
+```
 
 ## Problems
 

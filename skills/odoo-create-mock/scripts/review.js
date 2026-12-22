@@ -1,10 +1,9 @@
 // Remarks on the mock itself. Developer copy, "Review": click a field, button, column or tab, say what should change, and send the
-// whole list to the Claude session that made the mock. Customer copy, "Comment": click a spot and write. The comments stay in
-// that file: "Save file" writes a copy that holds them, and whoever opens it sees them on the screens. Nothing goes to Claude.
-// Sending needs the published page's `comments` capability; without it the list can be copied.
+// whole list to the Claude session that made the mock. Sending needs the published page's `comments` capability; without it the list can
+// be copied. The customer copy uses only the first part, which tells what was clicked: its remarks are sticky notes (sticky.js).
 (() => {
 "use strict";
-const S = window.MOCK_SHELL, root = document.getElementById("mock-shell").shadowRoot, steps = window.MOCK_PAGE.steps, STAFF = window.MOCK_PAGE.internal, NAME = STAFF ? "Review" : "Comment", LIMIT = 3900;
+const S = window.MOCK_SHELL, root = document.getElementById("mock-shell").shadowRoot, steps = window.MOCK_PAGE.steps, LIMIT = 3900;
 let on = false, list = [], open = null, moving = null, api = null, message = "", anchors = null, threads = [], commenting = false;
 const shown = (el) => el && el.getBoundingClientRect().width > 0;
 const words = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -39,6 +38,8 @@ function spot(el) {
 }
 const place = () => { if (S.state().at < 0) { return "first page"; } const p = popup(); return p ? `popup "${words(p.querySelector(".modal-title"))}"` : document.querySelector(".o_form_view") ? "form" : document.querySelector(".o_kanban_view") ? "kanban" : "list"; };
 
+if (!window.MOCK_PAGE.internal) { window.MOCK_REVIEW = { spot, find, place, on: false, painted() {} }; return; }
+
 // ---------------------------------------------------------------- preview on the recorded screen
 function setText(el, value) { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk.nextNode()) { if (walk.currentNode.data.trim()) { walk.currentNode.data = value; return; } } }
 function preview() {
@@ -55,63 +56,40 @@ function preview() {
 }
 const repaint = async () => { const s = S.state(); if (s.at >= 0) { await S.go(s.at, s.sub); } };
 
-// ---------------------------------------------------------------- customer copy: comments live in the file
-const parts = [...document.scripts].filter((s) => s.closest("body") && s.id !== "mock-comments"), store = `mock-comments:${window.MOCK_PAGE.title}:${window.MOCK_PAGE.stamp}`;
-const layer = document.createElement("div"); let by = "";
-function remember() { try { localStorage.setItem(store, JSON.stringify({ by, list })); } catch { /* private window: the saved file still has them */ } }
-function restore() { let kept = document.getElementById("mock-comments")?.textContent; const sent = !!kept; try { kept ||= localStorage.getItem(store); } catch { /* none */ }
-    try { const d = JSON.parse(kept || "{}"); by = String(d.by || ""); list = (d.list || []).filter((c) => c.step < steps.length && typeof c.comment === "string"); } catch { list = []; }
-    if (sent && list.length) { on = true; } }
-function saveFile() {
-    const head = document.head.cloneNode(true); head.querySelectorAll("#mock-page-style, meta[http-equiv]").forEach((el) => el.remove());
-    const data = JSON.stringify({ by, list }).replace(/</g, "\\u003c");
-    const html = `<!DOCTYPE html>\n<html lang="en"><head>${head.innerHTML}</head><body class="o_web_client"><script type="application/json" id="mock-comments">${data}</scr` + `ipt>${parts.map((s) => s.outerHTML).join("\n")}</body></html>`;
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = parts.some((s) => s.src) ? "index.html" : `${window.MOCK_PAGE.title.replace(/[\\/:*?"<>|]/g, " ")} - comments.html`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-function balloons() {   // numbered, at the spot each comment is about
-    const s = S.state(), here = s.busy ? [] : list.map((c, i) => [c, i, c.step === s.at && c.place === place() && find(c.key)]).filter(([, , el]) => shown(el));
-    layer.replaceChildren(...here.map(([c, i, el]) => { const b = el.getBoundingClientRect(), pin = make("button", { className: "balloon", textContent: i + 1, title: c.comment, onclick: () => { on = true; open = c; render(); } }); pin.style.left = Math.min(b.right - 8, innerWidth - 30) + "px"; pin.style.top = Math.max(b.top - 12, 2) + "px"; pin.hidden = b.top > innerHeight - 80; return pin; }));
-    const count = {}; for (const c of list) { count[c.step] = (count[c.step] || 0) + 1; }
-    root.querySelectorAll(".dots button").forEach((b, i) => b.classList.toggle("said", !!count[i - 1]));
-}
-
 // ---------------------------------------------------------------- the message for Claude
 const STATES = { hide: "hide it", readonly: "make it read-only", required: "make it required" };
 const says = (c) => [c.name && `rename to "${c.name}"`, c.move && `move ${c.move.where} ${c.move.key} "${c.move.label}"`, STATES[c.state], c.comment && `comment: ${c.comment.replace(/\s+/g, " ")}`].filter(Boolean).join("; ");
 const stepName = (i) => i < 0 ? "First page" : `Step ${i + 1} "${steps[i].title}"`;
-const line = (c) => `${stepName(c.step)}, ${STAFF ? `${c.place}, ${c.key} ` : ""}"${c.label}": ${STAFF ? says(c) : c.comment}`;
+const line = (c) => `${stepName(c.step)}, ${c.place}, ${c.key} "${c.label}": ${says(c)}`;
 const size = (text) => new TextEncoder().encode(text).length;
 function pack() { let text = "Mock review. Please apply these changes to the mock and update this page:", n = 0; for (const c of list) { const more = `\n${n + 1}. ${line(c)}`; if (size(text + more) > LIMIT) { break; } text += more; n++; } return { text, n }; }
 
 // ---------------------------------------------------------------- panel
-const style = document.createElement("style"); style.textContent = `#review{position:fixed;right:16px;bottom:80px;width:340px;max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 10px 30px #0003;padding:14px;font-size:14px;z-index:30}
+const style = document.createElement("style"); style.textContent = `#review{position:fixed;right:16px;bottom:80px;width:340px;max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 10px 30px #0003;padding:14px;font-size:14px;z-index:2147482006}
 #review[hidden]{display:none}#review h3{margin:0 0 8px;font-size:15px}#review label{display:block;margin:10px 0 0;font-weight:600;font-size:13px}#review input,#review select,#review textarea{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:4px;font:inherit;font-weight:400;background:#fff;color:inherit}
 #review .row{display:flex;gap:8px;margin-top:12px;align-items:center}#review button{padding:7px 12px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}#review button.main{background:#714b67;border-color:#714b67;color:#fff}#review button:disabled{opacity:.5;cursor:default}
-.balloon{position:fixed;z-index:20;width:24px;height:24px;padding:0;border:2px solid #fff;border-radius:50% 50% 50% 4px;background:#d9822b;color:#fff;font:700 12px/20px sans-serif;cursor:pointer;box-shadow:0 1px 4px #0006}.balloon[hidden]{display:none}#review ol{margin:8px 0;padding-left:20px}#review li{margin:6px 0}#review li button{padding:1px 7px;font-size:12px}#review .muted{color:#6b7280;font-size:13px}.dots button.said{background:#d9822b!important;box-shadow:0 0 0 3px #d9822b44}nav button.on{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}`;
+#review ol{margin:8px 0;padding-left:20px}#review li{margin:6px 0}#review li button{padding:1px 7px;font-size:12px}#review .muted{color:#6b7280;font-size:13px}.dots button.said{background:#d9822b!important;box-shadow:0 0 0 3px #d9822b44}nav button.on{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}`;
 const panel = document.createElement("div"); panel.id = "review"; panel.hidden = true;
-const toggle = document.createElement("button"); toggle.id = "reviewing"; toggle.textContent = NAME;
-root.append(style, layer, panel); root.querySelector("nav .ctl").append(toggle);
+const toggle = document.createElement("button"); toggle.id = "reviewing"; toggle.textContent = "Review";
+root.append(style, panel); root.querySelector("nav .ctl").append(toggle);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 async function render() {
-    if (!STAFF) { remember(); balloons(); }
-    toggle.classList.toggle("on", on); toggle.textContent = list.length ? `${NAME} (${list.length})` : NAME; panel.hidden = !on; document.documentElement.style.cursor = on ? "crosshair" : "";
+    toggle.classList.toggle("on", on); toggle.textContent = list.length ? `Review (${list.length})` : "Review"; panel.hidden = !on; document.documentElement.style.cursor = on ? "crosshair" : "";
     if (!on) { return; }
     if (moving) { return panel.replaceChildren(make("h3", { textContent: `Move "${open.label}"` }), make("p", { className: "muted", textContent: "Click the field, button, column or tab it should go next to." }), make("button", { textContent: "Cancel", onclick: () => { moving = null; render(); } })); }
     if (open) { return form(); }
-    panel.replaceChildren(make("h3", { textContent: NAME }), make("p", { className: "muted", textContent: !STAFF ? "Click anything on the screen, or a line of the acceptance criteria, to leave a comment. Next and Previous still work." : S.state().at < 0 ? "Click a criterion to comment on it, or press Get started and click anything on a screen to change it." : "Click a field, button, column or tab to change it. Next and Previous still work." }));
-    if (list.length) { panel.append(make("ol", {}, ...list.map((c) => make("li", {}, `${c.label}: ${STAFF ? says(c) : c.comment} `, make("button", { textContent: STAFF ? "Edit" : "Show", onclick: async () => { if (S.state().at !== c.step) { await S.go(c.step, c.sub); } open = c; render(); } }), " ", make("button", { textContent: STAFF ? "Undo" : "Delete", onclick: async () => { list = list.filter((x) => x !== c); await repaint(); render(); } }))))); }
+    panel.replaceChildren(make("h3", { textContent: "Review" }), make("p", { className: "muted", textContent: S.state().at < 0 ? "Click a criterion to comment on it, or press Get started and click anything on a screen to change it." : "Click a field, button, column or tab to change it. Next and Previous still work." }));
+    if (list.length) { panel.append(make("ol", {}, ...list.map((c) => make("li", {}, `${c.label}: ${says(c)} `, make("button", { textContent: "Edit", onclick: async () => { if (S.state().at !== c.step) { await S.go(c.step, c.sub); } open = c; render(); } }), " ", make("button", { textContent: "Undo", onclick: async () => { list = list.filter((x) => x !== c); await repaint(); render(); } }))))); }
     if (message) { panel.append(make("p", { textContent: message })); }
     if (!list.length) { return; }
-    const send = make("button", { hidden: !STAFF, className: "main", textContent: "Send to Claude", disabled: true, onclick: () => submit(send) }), why = make("p", { className: "muted" });
-    if (!STAFF) { const name = make("input", { value: by, placeholder: "So we know who to ask", oninput: () => { by = name.value; remember(); } }); panel.append(make("label", {}, "Your name", name)); }
-    panel.append(make("div", { className: "row" }, make("button", { hidden: STAFF, className: "main", textContent: "Save file", onclick: () => { saveFile(); why.textContent = "Saved in your downloads. Send that file to your Odoo consultant: your comments are inside it."; } }), send, make("button", { textContent: "Copy", onclick: async (e) => { const all = list.map((c, i) => `${i + 1}. ${line(c)}`).join("\n"); try { await navigator.clipboard.writeText((STAFF ? "Mock review. Please apply these changes to the mock:\n" : `Comments on "${window.MOCK_PAGE.title}":\n`) + all); e.target.textContent = "Copied"; } catch { why.textContent = "Copying is not allowed here."; } } })), why);
-    if (!STAFF) { why.textContent = "Press Save file, then send the saved file to your Odoo consultant. Copy gives only the text."; return; }
+    const send = make("button", { className: "main", textContent: "Send to Claude", disabled: true, onclick: () => submit(send) }), why = make("p", { className: "muted" });
+    panel.append(make("div", { className: "row" }, send, make("button", { textContent: "Copy", onclick: async (e) => { const all = list.map((c, i) => `${i + 1}. ${line(c)}`).join("\n"); try { await navigator.clipboard.writeText("Mock review. Please apply these changes to the mock:\n" + all); e.target.textContent = "Copied"; } catch { why.textContent = "Copying is not allowed here."; } } })), why);
     let can = "off"; try { can = api ? await api.canSendToClaude() : "off"; } catch { /* stays off */ }
     send.disabled = can !== "available";
     why.textContent = { available: "", writers_only: "Only people who can edit this page can send to Claude. Copy the list and give it to the consultant.", no_session: "The Claude session that made this mock is not running. Your changes stay here; start it, or copy the list." }[can] ?? "Sending works from the claude.ai link. Here, copy the list and paste it into Claude.";
 }
 function form() {
-    const c = open; if (!STAFF) { c.only = true; } const name = make("input", { value: c.name || c.label }), state = make("select", {}, ...[["", "No change"], ["hide", "Hide it"], ["readonly", "Read-only"], ["required", "Required"]].map(([value, textContent]) => make("option", { value, textContent }))), note = make("textarea", { rows: 3, value: c.comment || "", placeholder: "Anything else, in your own words" });
+    const c = open, name = make("input", { value: c.name || c.label }), state = make("select", {}, ...[["", "No change"], ["hide", "Hide it"], ["readonly", "Read-only"], ["required", "Required"]].map(([value, textContent]) => make("option", { value, textContent }))), note = make("textarea", { rows: 3, value: c.comment || "", placeholder: "Anything else, in your own words" });
     state.value = c.state || "";
     const keep = () => { if (!c.only) { c.name = name.value.trim() && name.value.trim() !== c.label ? name.value.trim() : ""; c.state = state.value; } c.comment = note.value.trim(); };
     panel.replaceChildren(make("h3", { textContent: c.label }));
@@ -172,7 +150,6 @@ async function connect(c) {
 }
 
 // a new version reloads the page: come back to the same screen with what was not sent yet
-if (!STAFF) { restore(); setInterval(balloons, 400); render(); return; }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ ...S.state(), on, list }));
 hot?.ready?.(async (d) => { if (!d) { return; } list = Array.isArray(d.list) ? d.list.filter((c) => c.step < steps.length) : []; on = !!d.on; if (d.at >= 0 && steps[d.at]) { await S.go(d.at, Math.min(d.sub || 0, (steps[d.at].do || []).length)); } render(); });

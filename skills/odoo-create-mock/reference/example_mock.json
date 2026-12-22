@@ -19,6 +19,9 @@
   ],
   "not_applicable": ["multi-currency: single currency", "volume: orders are confirmed one by one"],
   "out_of_scope": ["Limits per company", "Automatic reminders to the customer"],
+  "design_review": {"date": "2026-01-15", "verdict": "changed", "findings": [
+    {"finding": "The contact already has a credit limit and an amount due.", "outcome": "The module uses those. x_limit and x_due only stand in for them in this example."}
+  ]},
   "decisions": [
     {"area": "reuse", "question": "Is the standard credit limit warning enough?", "answer": "No, it warns but never blocks. We build on its limit and due amount."},
     {"area": "rule", "question": "Which amounts are compared with the limit?", "answer": "Posted unpaid invoices plus this order, tax included. Exactly at the limit is allowed."},
@@ -46,7 +49,7 @@
     "undo": ["Cancel then Set to Quotation clears the approval."],
     "data": ["Existing quotations start with no approval; nothing to migrate."]
   },
-  "models": [{"model": "x_credit_request", "label": "Credit Approval Request"}],
+  "models": [{"model": "x_credit_request", "label": "Credit Approval Request", "instead_of": "Approvals app: here one sales manager decides on the quotation itself, so a separate request is not needed. This is only a window for the reason."}],
   "fields": [
     {"model": "sale.order", "name": "x_credit_approval", "label": "Credit Approval", "type": "selection", "selection": [["waiting", "Waiting"], ["approved", "Approved"]], "help": "Approval for an order over the customer's credit limit."},
     {"model": "sale.order", "name": "x_credit_reason", "label": "Approval Reason", "type": "char"},

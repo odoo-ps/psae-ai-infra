@@ -151,14 +151,37 @@ def check(mock):
             errors.append('%s: "check" is auto, flow or manual' % criterion['id'])
     if not mock.get('approved'):
         errors.append('"approved" is empty: the consultant has not approved the criteria yet')
+    review = mock.get('design_review')
+    if not isinstance(review, dict) or not all(str(review.get(k) or '').strip() for k in ('date', 'verdict')):
+        errors.append('"design_review" is missing: have the solution reviewed first (SKILL.md section 3, reference/design_reviewer.md)')
+    errors += ['model %s: say in "instead_of" which standard document comes closest and why it is not enough, or use that one (reference/standard_first.md)' % one_line(m.get('model'))
+               for m in mock.get('models', []) if not str(m.get('instead_of') or '').strip()]
     for field in mock.get('fields', []):
         if not re.fullmatch(r'x_[a-z0-9_]+', field['name']):
             errors.append('field %s: use an x_ name here, the final name goes in technical.fields' % field['name'])
+    if mock.get('currency') and not re.fullmatch(r'[A-Z]{3}', str(mock['currency'])):
+        errors.append('"currency" is a code of three capitals, such as AED')
     errors += ['modules: %s is not a module name' % ascii(m)[:60] for m in mock.get('modules', []) if not re.fullmatch(r'[a-z0-9_]+', str(m))]
     errors += ['answers: %s may not be answered here, views come from the database' % ascii(k)[:80] for k in mock.get('answers', {}) if VIEW_ANSWER.search(str(k).rsplit('.', 1)[-1])]
     for number, view in enumerate(mock.get('views', []), 1):
         errors += view_errors(number, view.get('arch', ''))
     return errors
+
+
+def check_first(mock):
+    """What would only show up after an export or a recording. Hints: the database may already have what is missing here."""
+    hints, rules = [], {(b.get('model'), b.get('method')) for b in mock.get('buttons', [])}
+    methods = {method for _model, method in rules}
+    for number, view in enumerate(mock.get('views', []), 1):
+        for node in ElementTree.fromstring(view['arch']).iter('button'):
+            if node.get('type') == 'object' and node.get('name') and node.get('name') not in methods:
+                hints.append('view %s: the button %s has no rule in "buttons"' % (number, node.get('name')))
+    written = json.dumps([mock.get('records', {}), mock.get('buttons', [])], ensure_ascii=False)
+    hints += ['step %s: no record "%s" in "records"' % (n, s['record']) for n, s in enumerate(mock['steps'], 1)
+              if isinstance(s.get('record'), str) and json.dumps(s['record'], ensure_ascii=False) not in written]
+    if 'purchase.menu_purchase_root' in mock['apps'] and 'purchase.order.retrieve_dashboard' not in mock.get('answers', {}):
+        hints.append('the purchase list asks for its dashboard: put purchase.order.retrieve_dashboard in "answers" (reference/mock_json.md), if a step opens that list')
+    return hints
 
 
 def criteria_md(mock):
@@ -187,9 +210,14 @@ def criteria_md(mock):
 
 
 def additions(mock):
-    names = [f['name'] for f in mock.get('fields', [])] + mock.get('highlight_fields', [])
-    css = [s for n in names for s in ('.o_field_widget[name="%s"]' % n, 'th[data-name="%s"]' % n)]
-    return css + ['button[name="%s"]' % b for b in mock.get('highlight_buttons', [])]
+    """What is outlined. One frame for a table that is new as a whole, the header of a new column in a table that exists, never something in every row."""
+    new = {m['model'] for m in mock.get('models', [])}
+    known = {f['name'] for f in mock.get('fields', []) if f['model'] not in new} | set(mock.get('highlight_fields', []))
+    names = sorted({f['name'] for f in mock.get('fields', [])} | known)
+    tables = ['.o_field_widget[name="%s"] .o_list_table' % n for n in sorted(known)]
+    tables += ['.o_list_table:has(th[data-name="%s"])' % n for n in names if n not in known]   # a name that only a new model has
+    return {'single': ['.o_field_widget[name="%s"]:not(td *):not(:has(.o_list_table))' % n for n in names] + ['button[name="%s"]:not(td *)' % b for b in mock.get('highlight_buttons', [])],
+            'columns': ['th[data-name="%s"]' % n for n in sorted(known)], 'tables': tables}
 
 
 def page_data(mock, internal):
@@ -205,7 +233,7 @@ def page_data(mock, internal):
     if internal:
         for step, source in zip(steps, mock['steps']):
             step.update({k: source[k] for k in ('action', 'record', 'new', 'view', 'data', 'context') if k in source})
-    return {'stamp': int(time.time()), 'title': mock['title'], 'summary': mock['summary'], 'version': mock['version'], 'internal': internal, 'steps': steps,
+    return {'stamp': int(time.time()), 'title': mock['title'], 'summary': mock['summary'], 'version': mock['version'], 'revision': mock.get('revision', 1), 'internal': internal, 'steps': steps,
             'criteria': criteria, 'out_of_scope': mock.get('out_of_scope', []), 'additions': additions(mock),
             'technical': mock.get('technical') if internal else None, 'decisions': mock.get('decisions') if internal else None, 'css': read(HERE, 'shell.css'),
             'icon': data_uri('odoo-icon.svg', 'image/svg+xml'), 'logo': data_uri('odoo-logo.png', 'image/png')}
@@ -291,9 +319,8 @@ def write_folder(folder, mock, page, frames, css, internal):
         write(os.path.join(files, 'step-%02d.js' % number), 'window.MOCK_FRAMES[%d]=%s;' % (number - 1, as_js(taken)))
     write(os.path.join(files, 'shell.js'), read(HERE, 'shell.js'))
     write(os.path.join(files, 'review.js'), read(HERE, 'review.js'))
-    if internal:   # notes between colleagues: never in the customer copy
-        write(os.path.join(files, 'sticky.js'), read(HERE, 'sticky.js'))
-    scripts = ['page.js'] + ['step-%02d.js' % n for n in range(1, len(frames) + 1)] + ['shell.js', 'review.js'] + (['sticky.js'] if internal else [])
+    write(os.path.join(files, 'sticky.js'), read(HERE, 'sticky.js'))
+    scripts = ['page.js'] + ['step-%02d.js' % n for n in range(1, len(frames) + 1)] + ['shell.js', 'review.js', 'sticky.js']
     text = ''
     if internal:
         write(os.path.join(files, 'mock.json'), json.dumps(mock, ensure_ascii=False, indent=1))
@@ -325,6 +352,9 @@ def main(folder, only_check):
     write(os.path.join(folder, 'criteria.md'), criteria_md(mock))
     write(os.path.join(folder, '.gitignore'), '_work/\n*.html\n*.zip\n* - customer/\n* - developer/\n')
     if only_check:
+        hints = check_first(mock)
+        if hints:
+            print('CHECK FIRST, before the slow part:\n- ' + '\n- '.join(map(one_line, hints)))
         return print('OK: criteria.md written, ready to export')
     work = os.path.join(folder, '_work')
     if not os.path.exists(os.path.join(work, 'data.json')):
