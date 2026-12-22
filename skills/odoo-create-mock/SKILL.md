@@ -146,6 +146,16 @@ questions or in the file, outside the parts the mock needs to run.
   real customer data.
 - `text`, `then` and `notes` are read by the customer: short, business words.
 
+**Before the first export, check once that everything agreed can be seen.** Read the request again sentence by sentence, then the `decisions` and each part of every
+`then` and `must_not`, and name for each the step and the field, button or message that shows it:
+
+- every case the request names has its own step, not only a line in a list of settings;
+- a result is shown on the record itself: open it and show its new status. A message that says it happened is not enough;
+- what somebody has to be able to read, set or open (a reason, a company, a link) is a field or button on a screen.
+
+What is missing: add it to `mock.json`. What cannot be shown on a still screen: say why in `no_screen` of its criterion. What turns out not to be settled, such as two
+cases at the same time: ask the consultant, all in one question round. A new or changed criterion is approved as in section 3. One pass by yourself, no agent and no second pass.
+
 ```bash
 python3 .claude/skills/odoo-create-mock/scripts/build.py --check mocks/<slug>
 ```
@@ -174,13 +184,13 @@ python3 .claude/skills/odoo-create-mock/scripts/record.py mocks/<slug>     # pla
 you see on the sheets, change them together, and do one round. Never one round per problem.
 
 The export adds the proposed fields and views in a transaction that is always rolled back; the database is not changed.
-**Recording is the slow part on Odoo.sh, which has one CPU.** Give `record.py` a Bash `timeout` of 600000 and run nothing else beside it. It says
+**Recording takes about half a minute, and longer when Odoo.sh is busy.** Give `record.py` a Bash `timeout` of 600000 and run nothing else beside it. It says
 which step it is at and keeps each finished step: if it is stopped, run the same command again and it goes on where it was. Steps that did not
 change are not played again, so make all changes of a round first, then export, build and record once. Changing one step plays that step;
 changing views, fields, records or rules plays them all; changing criteria, decisions, `technical` or `links` plays none. `--all` plays every
 step again, only for when a screen looks out of date.
 
-`Chrome did not start` or `Chrome got stuck` can happen on a busy Odoo.sh server: `record.py` tries again by itself. `CHROME DOES NOT START` or `CHROME GETS STUCK`: run it once more after a few minutes, never test,
+`Chrome did not start` or `Chrome got stuck` can happen when Odoo.sh refuses Chrome more threads: `record.py` tries again by itself. `CHROME DOES NOT START` or `CHROME GETS STUCK`: run it once more after a few minutes, never test,
 clean or kill Chrome yourself. Still not: hand over the live copy and `criteria.md`, say that the copies to share are missing, and show the consultant the lines it printed.
 
 Ignore the load average on Odoo.sh: it counts the whole server, also the builds of others, and is often 40 or more while this build does nothing.

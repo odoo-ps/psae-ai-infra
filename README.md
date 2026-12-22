@@ -177,6 +177,7 @@ A simple mock can become a standard one later; only what is not answered yet is 
 | `record.py` | Plays every step in headless Chrome, reports problems, and saves the screens as the customer and developer copies. Steps that did not change are reused, and a stopped run goes on where it was |
 
 So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what was agreed, it does not prove that the logic works.
+The technique is explained in [How the screens are made](#how-the-screens-are-made-and-why-there-is-a-dummy-server).
 
 **4. Hand over.**
 
@@ -217,6 +218,48 @@ fields and buttons of the database that a customer would see. Use a development 
 
 **Limits.** Lists, kanban boards, forms and popups, in English, on Odoo 17.0 to 20.0. Not yet: pivot, graph, calendar, Gantt,
 dashboards, website, portal, POS and printed documents. The Review link needs a Claude session that can publish artifacts.
+
+### How the screens are made, and why there is a dummy server
+
+**The goal** is a mock that looks and reacts exactly like the customer's Odoo version, in one file that opens without a server.
+
+**Why not draw the screens in HTML?** That is a copy by hand: it has to be redone for every version and view, and it drifts from what Odoo really shows.
+Odoo already has the code that draws them, its **web client**: the JavaScript in the browser that turns a view (XML) into a form, list or kanban board.
+
+**Why a dummy server?** The web client cannot draw anything alone. It keeps asking the server: which menus, which view, which fields, which records, what does this
+button do? Without answers it stays blank. A real server would mean a running database with the module already built, which is what we want to agree on first.
+So a small script inside the page gives those answers. The web client does not notice the difference and draws its normal screens.
+
+```text
+ Odoo.sh, once                          In the page (live copy)                      In headless Chrome
+ export.py                              Odoo's own web client                        record.py
+   web client + styles    ─────────▶      asks: "read P00042"                          plays each step
+   views, fields, menus                       │          ▲                             keeps the drawn screen
+   + the proposed changes                     ▼          │                               │
+   (rolled back)                        client.js, the dummy server                      ▼
+                                          answers from mock.json                     customer and developer copies:
+                                                                                     plain HTML, no Odoo JavaScript
+```
+
+1. **Take the real parts.** `export.py` runs in the Odoo shell. It adds the proposed fields, models and views in a transaction, so that Odoo itself checks and
+   combines them with the standard views. It writes down the result, with the compiled web client and styles, and rolls everything back. This is why the mock
+   follows the version and the installed modules by itself.
+2. **Answer instead of the server.** `client.js` is loaded before Odoo's code and replaces the two ways a browser calls a server, `XMLHttpRequest` and `fetch`.
+   Calls such as `get_views`, `web_search_read`, `web_read` and `web_save` are answered from the exported views and the invented records in `mock.json`, kept in memory.
+   Nothing leaves the page, and every step starts again from the same records.
+3. **Play the buttons.** A button does what its rule in `mock.json` says: refuse with a message, set values, open a record. Totals come from the
+   expressions in `compute`. `expression.js`, a small interpreter, reads them, so a mock cannot bring code of its own. What needs no server, such as hiding a field or
+   switching a tab, is done by Odoo's web client as always.
+4. **Open the right screen.** `client_service.js` is a small Odoo service that gives us the web client's own action service, so `shell.js` can open each step the way
+   a menu click would. `shell.js` also draws the bar with Next, the notes and the outlines around what is new.
+5. **Record it.** The live copy holds Odoo Enterprise code, so it cannot be sent. `record.py` plays every step in Chrome and keeps the HTML as drawn, with only the
+   styles it uses. Those saved screens are the customer and developer copies: Next moves from one to the next, and nothing in them runs Odoo.
+
+**What this means for you:** what a field or button *looks like* is real, what it *does* is what we wrote in `mock.json`. A server call that the dummy server does not know is reported
+under `PROBLEMS` instead of being guessed.
+
+**Chrome on Odoo.sh.** Odoo.sh limits how many threads may run. Chrome then starts only partly and its page never answers, which looks like a slow server. `record.py`
+starts Chrome with fewer processes, and closes it and tries again with other settings when it gets stuck.
 
 ## Anchor subagents
 
