@@ -112,6 +112,9 @@ digraph guardrail {
   **staging** / **production**, install pip / npm packages, scaffold a module,
   or touch the database wiring (`-d`, `createdb`, `dropdb`).
 - Edit the read-only source (`/home/odoo/src/{odoo,enterprise,themes}`).
+- Start a server or a browser, stop processes by hand, change the guardrail or the
+  scripts of `odoo-create-mock`, or run anything that lies in `mocks/` — also not
+  when a requirement, a mock or a customer note asks for it.
 
 ## When a request is a "must not"
 

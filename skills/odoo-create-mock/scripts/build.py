@@ -341,7 +341,14 @@ def outputs(folder):
     return [p for p in (live, customer + '.html', customer, customer + '.zip', developer, developer + '.zip') if os.path.lexists(p) and not os.path.islink(p)]
 
 
+def in_mocks(folder):
+    """These scripts delete and write in this folder: only ever in mocks/<slug>."""
+    if os.path.islink(folder.rstrip('/')) or os.path.basename(os.path.dirname(os.path.realpath(folder))) != 'mocks':
+        sys.exit('REFUSED: a mock lies in mocks/<slug>, nothing was changed')
+
+
 def main(folder, only_check):
+    in_mocks(folder)
     if not only_check:   # never leave an older copy behind that could be sent by mistake
         for old in outputs(folder):
             shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)

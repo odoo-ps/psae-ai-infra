@@ -84,6 +84,9 @@ protected_paths:       # hard-deny (technical consultant only)
   - "/home/odoo/src/odoo/**"
   - "/home/odoo/src/enterprise/**"
   - "/home/odoo/src/themes/**"
+  - ".claude/hooks/** · .claude/settings*.json"   # the guardrail itself
+  - ".claude/skills/odoo-create-mock/**"          # its scripts run without a prompt
+  - "mocks/** except .json .md .txt, and mocks/**/_work/**"   # pages and _work are made by those scripts
 
 python_floor:          # enforced by guard_change.py within **/*.py, except document_paths
   allowed: "add/adjust a field, an @api.constrains / SQL constraint, a short compute (~2-5 lines); a focused test under tests/"
@@ -113,3 +116,20 @@ blocked_commands:            # both layers deny these, except where noted
   - "odoo-bin -d|--database (incl. attached -dDBNAME)"
   - "createdb | dropdb"
   - "CREATE|DROP|ALTER DATABASE · DROP|TRUNCATE TABLE (via psql)"
+  - "psql: \\! and COPY … PROGRAM (a shell command from inside psql)"
+  - "kill | pkill | killall | fuser -k"
+  - "google-chrome | chromium | firefox, started by hand"
+  - "odoo-bin without --stop-after-init (a server); http.server, php -S, tunnels"
+
+mock_skill:            # odoo-create-mock. Enforced by guard_bash.py and guard_change.py.
+  why: "its scripts are in allowed-tools, so they run without a prompt, and it reads
+    text from outside: requirement files, mocks of others, customer notes. A
+    prompt hidden in such text must not reach a server, a shell or a process."
+  scripts: "run only as SKILL.md writes them: the path in full, one mocks/<slug>,
+    known options, nothing in front of them. export.py only as
+    `MOCK_DIR=mocks/<slug> odoo-bin shell --no-http < …/export.py`."
+  material: "nothing in mocks/ is ever run, or fed to odoo-bin shell, python or a shell."
+  chrome: "started and closed by record.py only. It ends processes only if they are a
+    Chrome program, of this user, on a profile folder it made itself."
+  limit: "a backstop, not a sandbox: a command can be spelled in ways a pattern does
+    not see. What is not in the allow list still asks the consultant first."

@@ -29,7 +29,17 @@
       "Bash(odoo-bin -d:*)",
       "Bash(odoo-bin --database:*)",
       "Bash(createdb:*)",
-      "Bash(dropdb:*)"
+      "Bash(dropdb:*)",
+      "Edit(.claude/hooks/**)",
+      "Edit(.claude/settings*.json)",
+      "Edit(.claude/skills/odoo-create-mock/**)",
+      "Edit(mocks/**/_work/**)",
+      "Bash(kill:*)",
+      "Bash(pkill:*)",
+      "Bash(killall:*)",
+      "Bash(google-chrome:*)",
+      "Bash(chromium:*)",
+      "Bash(python3 -m http.server:*)"
     ],
     "ask": [
       "Edit(**/*.py)",

@@ -248,6 +248,10 @@ def main():
         (r"(^|/)static/src/", "JavaScript / OWL front-end code"),
         (r"__manifest__\.py$", "the manifest: dependencies, version, install"),
         (r"(^|/)src/(odoo|enterprise|themes)/", "read-only Odoo source"),
+        # These decide what is allowed, or run without a prompt: changing one of
+        # them would be a way around every other rule.
+        (r"(^|/)\.claude/(hooks/|settings[^/]*\.json$)", "the guardrail itself"),
+        (r"(^|/)\.claude/skills/odoo-create-mock/", "the mock skill, whose scripts run without asking"),
     ]
     for pattern, why in hard:
         if re.search(pattern, path):
@@ -260,6 +264,13 @@ def main():
         deny(REFERRAL.format(
             path=raw_path,
             why="it writes outside %s — the only writable tree on Odoo.sh" % root))
+
+    #    In mocks/ only the description of a mock is written by hand. The pages and
+    #    _work/ come from the skill's scripts, and what lies there is never code.
+    parts = os.path.relpath(path, root).split(os.sep) if path else []
+    if parts[:1] == ["mocks"] and ("_work" in parts or not path.endswith((".json", ".md", ".txt", ".gitignore"))):
+        deny("Blocked by the functional guardrail: in mocks/ you write only mock.json and text. "
+             "The pages and _work/ are made by the scripts of odoo-create-mock; change mock.json and build again.")
 
     # 2) A Document Skill's own output folder -> allow. Judged by where it
     #    lands, because a builder script is indistinguishable from any other

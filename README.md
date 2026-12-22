@@ -261,6 +261,14 @@ under `PROBLEMS` instead of being guessed.
 **Chrome on Odoo.sh.** Odoo.sh limits how many threads may run. Chrome then starts only partly and its page never answers, which looks like a slow server. `record.py`
 starts Chrome with fewer processes, and closes it and tries again with other settings when it gets stuck.
 
+**What the guardrail holds back.** The scripts run without asking, and the skill reads text from outside, so a prompt hidden in a requirement or a note must not get further. The Guard Hooks refuse to
+start a server or a browser, to stop processes by hand, to run anything from `mocks/`, to change the skill's scripts or the guardrail, and to call the scripts in another form than `SKILL.md` gives.
+`record.py` ends only a Chrome that a recorder started, known by a folder that only it makes. It is a backstop and not a sandbox: the consultant is still asked for commands that are not on the allow list.
+
+**What is left when it is done.** Nothing keeps running: the dummy server is part of the page, the Odoo shell ends after the export, and Chrome is closed with the recorder, also when that is
+stopped or killed. A folder that a killed run leaves in `/tmp` is removed by the next run. When the mock is finished, `record.py --clean mocks/<slug>` also removes `_work`, which holds Odoo's code and
+the real names used by the name check. The apps that were installed for the mock stay on the build.
+
 ## Anchor subagents
 
 The 17 anchors in [`_shared/anchors/`](skills/_shared/anchors/) are read-only drift-detectors, run in parallel by a skill's anchor pass (per [`_shared/anchor_pass.md`](skills/_shared/anchor_pass.md)), each against one source of truth. `odoo-create-mock` does not use them: its checks are scripts (`build.py`, `record.py`) and the consultant approving each criterion.

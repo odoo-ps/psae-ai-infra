@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Play every step of the live copy in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug> [--all]
+"""Play every step of the live copy in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug> [--all | --clean]
 
 Each finished step is kept in <folder>/_work/recorded.json. A step that did not change is not played again, and a run that was stopped goes on where
-it was. `--all` plays every step again.
+it was. `--all` plays every step again. `--clean`, when the mock is finished: removes _work and what stopped runs left of Chrome, and records nothing.
 Both hold recorded screens and only the styles those screens use, none of Odoo's JavaScript. The customer copy is one file (a folder when it is too big);
 the developer copy is a folder whose small index.html holds the whole agreement as text.
 Screenshots land in <folder>/_work/shots. Chrome is driven over a pipe, so nothing has to be installed.
 """
 import base64
+import ctypes
 import datetime
 import fcntl
 import glob
@@ -15,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -24,6 +26,8 @@ import time
 
 import build
 
+PROFILES = os.path.join(tempfile.gettempdir(), 'mock-chrome-')   # then the number of the recorder that owns it
+LONGEST = 570   # seconds for a whole run: stop by ourselves, with everything closed, before Bash kills it after 600
 CHROMES = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser')
 
 
@@ -37,12 +41,55 @@ class Stuck(RuntimeError):
     """Chrome gives no answer or is gone: worth another try with a new one, unlike an error in the page."""
 
 
+def ours():
+    """{profile: [process, ...]} of every Chrome that a recorder started. It has to be a Chrome program, of this user, on a profile folder that only we make:
+    the consultant's own Chrome, or a command that merely mentions such a folder, is never in it."""
+    found = {}
+    for path in glob.glob('/proc/[0-9]*'):
+        try:
+            if os.stat(path).st_uid != os.getuid() or 'chrom' not in os.path.basename(os.readlink(path + '/exe')).lower():
+                continue
+            with open(path + '/cmdline', 'rb') as handle:
+                profile = re.search(rb'(?:^|[\0 ])--(?:user-data-dir|database)=(%s[\w-]+)' % re.escape(PROFILES.encode()), handle.read())
+        except OSError:
+            continue
+        if profile:
+            found.setdefault(profile.group(1).decode(), []).append(int(path.split('/')[2]))
+    return found
+
+
+def end(profile):
+    for pid in ours().get(profile, []):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def sweep():
+    """Remove what recorders that are gone left behind: their Chrome and its profile. One that still runs is left alone, and so is any other Chrome."""
+    using, gone = ours(), 0
+    for profile in {*glob.glob(PROFILES + '*'), *using}:
+        owner = re.match(r'(\d+)-', profile[len(PROFILES):])
+        if os.path.exists('/proc/%s' % owner.group(1)) if owner else profile in using or time.time() - os.path.getmtime(profile) < 3600:   # no number: an older version
+            continue
+        end(profile)
+        shutil.rmtree(profile, ignore_errors=True)
+        gone += 1
+    return gone
+
+
+def with_us():
+    """Chrome ends when the recorder does, even when that is killed."""
+    ctypes.CDLL(None).prctl(1, signal.SIGKILL)   # PR_SET_PDEATHSIG
+
+
 class Chrome:
     patience = 180   # seconds for one answer
 
     def __init__(self, flags=LEAN):
         """In its own sandbox where the machine allows that; Odoo.sh never does. A start that fails or gets stuck is tried again. On a busy
-        server Chrome gets so little of the CPU that a good start can take a minute, so each try waits longer; together they fit in one Bash timeout."""
+        server Chrome can need a minute to start, so each try waits longer."""
         self.flags = flags
         no_box = ['--no-sandbox']
         tries = [(no_box + self.flags, 60), (no_box + (PLAIN if self.flags is LEAN else LEAN), 90), (no_box + LEAN, 150)]
@@ -58,6 +105,9 @@ class Chrome:
                 print('Chrome did not start (%s) after %.0f s: %s. %s' % (
                     'in its sandbox' if '--no-sandbox' not in extra else 'try %s of %s' % (number, len(tries)), time.time() - begin, build.one_line(error), said), flush=True)
                 time.sleep(2 * number)
+            except BaseException:   # stopped while Chrome was starting
+                self.close()
+                raise
         sys.exit('CHROME DOES NOT START on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
                  'yourself. If it fails again, give the consultant the live copy and the lines above.')
 
@@ -68,18 +118,24 @@ class Chrome:
                 lines = [line for line in handle.read().splitlines() if line.strip()]
         except OSError:
             lines = []
+        if not self.process:
+            return 'It never ran'
         code = self.process.poll()
         return '%s. Chrome wrote: %s' % ('still running' if code is None else 'ended with code %s' % code, build.one_line(' / '.join(lines[-4:])) or 'nothing')
 
     def start(self, extra, patience):
+        self.process = self.profile = None
+        self.pipes = []
         binary = next((p for p in map(shutil.which, CHROMES) if p), None)
         if not binary:
             sys.exit('Chrome is not installed here: the copies to share cannot be recorded. The live copy still works.')
-        self.profile = tempfile.mkdtemp(prefix='mock-chrome-')
+        self.profile = tempfile.mkdtemp(prefix='%s%s-' % (os.path.basename(PROFILES), os.getpid()))
         to_read, self.to = os.pipe()
         self.back, to_write = os.pipe()
+        self.pipes = [self.to, self.back]
 
         def wire():
+            with_us()
             a, b = os.dup(to_read), os.dup(to_write)
             os.dup2(a, 3)
             os.dup2(b, 4)
@@ -93,22 +149,31 @@ class Chrome:
         os.close(to_read)
         os.close(to_write)
         os.set_blocking(self.back, False)
+        os.set_blocking(self.to, False)
         target = self.send('Target.createTarget', wait=patience, url='about:blank')['targetId']
         self.session = self.send('Target.attachToTarget', wait=patience, targetId=target, flatten=True)['sessionId']
         self.send('Page.enable', wait=patience)
         self.send('Runtime.evaluate', wait=patience, expression='1')   # the page itself answers, not only the browser
         self.send('Network.enable')
         self.send('Network.emulateNetworkConditions', offline=True, latency=0, downloadThroughput=0, uploadThroughput=0)
+        self.send('Emulation.setTimezoneOverride', timezoneId='UTC')   # times as mock.json has them, on every machine
         self.send('Emulation.setDeviceMetricsOverride', width=1440, height=900, deviceScaleFactor=1, mobile=False)
 
     def send(self, method, wait=None, **params):
         self.count += 1
         message = {'id': self.count, 'method': method, 'params': params, **({'sessionId': self.session} if self.session else {})}
         payload = json.dumps(message).encode() + b'\0'
-        while payload:
-            payload = payload[os.write(self.to, payload):]
         wait = wait or self.patience
         end = time.time() + wait
+        while payload:
+            try:
+                payload = payload[os.write(self.to, payload):]
+            except BlockingIOError:   # it does not read: stuck, or busy with what it got
+                if time.time() > end or self.process.poll() is not None:
+                    raise Stuck('Chrome does not take %s' % method)
+                select.select([], [self.to], [], 0.5)
+            except BrokenPipeError:
+                raise Stuck('Chrome stopped')
         while time.time() < end:
             while b'\0' in self.buffer:
                 raw, self.buffer = self.buffer.split(b'\0', 1)
@@ -162,24 +227,20 @@ class Chrome:
             handle.write(base64.b64decode(image))
 
     def close(self):
-        for stop in (signal.SIGTERM, signal.SIGKILL):   # with its helpers, which have the same group
-            try:
-                os.killpg(self.process.pid, stop)
-                self.process.wait(10)
-                break
-            except ProcessLookupError:
-                break
-            except subprocess.TimeoutExpired:
-                continue
-        try:
-            os.killpg(self.process.pid, signal.SIGKILL)   # a helper that was stuck outlives Chrome itself
-        except ProcessLookupError:
-            pass
-        for pipe in (self.to, self.back):
+        if self.process:   # at once: nothing of it is kept
+            if self.process.returncode is None:   # not read out yet, so this number is still our Chrome: it and its helpers share the group
+                try:
+                    os.killpg(self.process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                self.process.wait()
+            end(self.profile)   # helpers of a Chrome that ended before
+        for pipe in self.pipes:
             os.close(pipe)
+        self.pipes = []
         for _ in range(20):   # its helper processes write for a moment longer
-            shutil.rmtree(self.profile, ignore_errors=True)
-            if not os.path.exists(self.profile):
+            shutil.rmtree(self.profile or '', ignore_errors=True)
+            if not os.path.exists(self.profile or ''):
                 break
             time.sleep(0.1)
 
@@ -317,15 +378,42 @@ def play(chrome, live, steps, todo, shots, keep, problems):
         print('step %s recorded in %.0f s (%s of %s)' % (index + 1, time.time() - start, count, len(todo)), flush=True)
 
 
-def main(folder, everything=False):
+def unshared(folder):
+    """No copy to share is left from before, or from a run that did not get to its end."""
+    for old in build.outputs(folder):
+        if old != build.names(folder)[0]:
+            shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
+
+
+def clean(folder):
+    """The mock is finished: keep what is handed over, remove what only the making needed."""
+    build.in_mocks(folder)
     work = os.path.join(folder, '_work')
+    if not os.path.isfile(os.path.join(folder, 'mock.json')) or os.path.islink(work):
+        sys.exit('No mock in %s: nothing removed' % folder)
+    if os.path.isdir(work):
+        with open(os.path.join(work, 'record.lock'), 'w') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                sys.exit('STILL RECORDING this mock: nothing removed, wait for that run')
+            shutil.rmtree(work)
+    print('CLEAN: _work is gone, %s leftover(s) of Chrome removed. Kept: %s' % (
+        sweep(), ', '.join(['mock.json', 'criteria.md'] + [os.path.basename(p) for p in build.outputs(folder)])))
+
+
+def main(folder, everything=False):
+    build.in_mocks(folder)
+    work = os.path.join(folder, '_work')
+    if not all(os.path.isfile(p) for p in (build.names(folder)[0], os.path.join(work, 'data.json'))):
+        sys.exit('Nothing to record: run export.py and build.py first')
     lock = open(os.path.join(work, 'record.lock'), 'w')   # held until this run ends, however it ends
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         sys.exit('ALREADY RECORDING this mock: wait for that run, a second one only makes both slower')
-    for old in build.outputs(folder)[1:]:   # the older copies to share: never left behind when this run stops
-        shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
+    sweep()
+    unshared(folder)
     mock = json.loads(build.read(folder, 'mock.json'))
     live, customer, developer = build.names(folder)
     shots, memory = os.path.join(work, 'shots'), os.path.join(work, 'recorded.json')
@@ -401,19 +489,23 @@ def main(folder, everything=False):
             chrome.shot(os.path.join(shots, '98-%s-first.jpg' % name))
         return single, first
 
-    for patience, flags in ((90, LEAN), (240, PLAIN)):   # both fit in one Bash timeout
-        chrome, begin = Chrome(flags), time.time()
-        chrome.patience = patience
-        try:
-            single, first = work_with(chrome)
-            break
-        except Stuck as error:
-            print('Chrome got stuck: %s. It used %.1f s of CPU in %.0f s. %s' % (build.one_line(error), chrome.used(), time.time() - begin, chrome.said()), flush=True)
-        finally:
-            chrome.close()
-    else:
-        sys.exit('CHROME GETS STUCK on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
-                 'yourself. If it fails again, give the consultant the live copy and the lines above.')
+    try:
+        for patience, flags in ((90, LEAN), (240, PLAIN)):
+            chrome, begin = Chrome(flags), time.time()
+            chrome.patience = patience
+            try:
+                single, first = work_with(chrome)
+                break
+            except Stuck as error:
+                print('Chrome got stuck: %s. It used %.1f s of CPU in %.0f s. %s' % (build.one_line(error), chrome.used(), time.time() - begin, chrome.said()), flush=True)
+            finally:
+                chrome.close()
+        else:
+            sys.exit('CHROME GETS STUCK on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
+                     'yourself. If it fails again, give the consultant the live copy and the lines above.')
+    except BaseException:
+        unshared(folder)
+        raise
     problems = list(dict.fromkeys(problems))
     if kept['unseen']:   # also those of a run that was stopped
         print('LOOK AT the new screens: %s' % ' '.join(sheets(shots, kept['unseen'])))
@@ -432,8 +524,19 @@ def main(folder, everything=False):
 
 
 if __name__ == '__main__':
-    args = [a for a in sys.argv[1:] if a != '--all']
+    args = [a for a in sys.argv[1:] if a not in ('--all', '--clean')]
     if len(args) != 1:
         sys.exit(__doc__)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit('STOPPED: run it again, it goes on where it was'))   # closes Chrome and removes its profile
+    if '--clean' in sys.argv:
+        clean(args[0])
+        sys.exit()
+    stops = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT, signal.SIGALRM)
+
+    def stop(number, _frame):   # closes Chrome and removes its profile on the way out
+        for other in stops:
+            signal.signal(other, signal.SIG_IGN)
+        sys.exit('STOPPED%s: run it again, it goes on where it was' % (' after %s s' % LONGEST if number == signal.SIGALRM else ''))
+    for each in stops:
+        signal.signal(each, stop)
+    signal.alarm(LONGEST)
     main(args[0], '--all' in sys.argv)
