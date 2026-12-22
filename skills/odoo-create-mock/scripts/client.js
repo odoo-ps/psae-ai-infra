@@ -71,12 +71,11 @@ const money = (n) => { const c = CURRENCIES[X.currency_id], t = Number(n || 0).t
 const helpers = { money, next: (n = 4) => String(seq).padStart(n, "0"), today: () => M.today || "2026-01-15",
     sum: (rows, f) => rows.reduce((total, r) => total + (Number(r[f]) || 0), 0),
     records: (model) => [...table(model).values()].map((r) => view(model, r)) };
-function evaluate(code, model, rec, parent) {
-    const names = ["r", "parent", ...Object.keys(helpers)];
-    try { return new Function(...names, `return (${code})`)(rec && view(model, rec), parent, ...Object.values(helpers)); }
+function evaluate(code, model, rec, parent, how = "run") {   // expression.js reads them: never eval or Function
+    try { return window.MOCK_EXPRESSION[how](code, { r: rec && view(model, rec), parent, ...helpers }); }
     catch (e) { note(`EXPRESSION ${code}: ${e.message}`); return false; }
 }
-const text = (value, ...args) => typeof value === "string" && value.includes("${") ? evaluate("`" + value.replace(/`/g, "'") + "`", ...args) : value;
+const text = (value, model, rec, parent) => typeof value === "string" && value.includes("${") ? evaluate(value, model, rec, parent, "fill") : value;
 const evalAll = (values, ...args) => Object.fromEntries(Object.entries(values || {}).map(([k, v]) => {
     v = typeof v === "string" && v.startsWith("=") ? evaluate(v.slice(1), ...args) : text(v, ...args);
     return [k, v && typeof v === "object" && !Array.isArray(v) && "id" in v ? v.id : v]; }));
@@ -276,7 +275,7 @@ function mail(url, p) {
     return found.length ? { "mail.thread": found } : {};
 }
 function answer(url, p = {}) {
-    const given = M.answers?.[p.method && p.model ? `${p.model}.${p.method}` : url];
+    const given = /^(get_views?|load_views|fields_view_get|render.*|.*arch.*)$/i.test(p.method || "") ? undefined : M.answers?.[p.method && p.model ? `${p.model}.${p.method}` : url];
     if (given !== undefined) { return given; }
     url = url.replace(/^\w+:\/\/[^/]*/, "").split("?")[0];
     if (url.startsWith("/web/action/load")) { const key = Object.keys(X.actions).find((n) => [X.actions[n].id, X.actions[n].path].includes(p.action_id) || String(X.actions[n].id) === String(p.action_id) || M.actions[n].xmlid === p.action_id); return key ? open(key) : outside(); }

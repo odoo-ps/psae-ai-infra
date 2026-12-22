@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import odoo
 import odoo.http
 from odoo.addons.base.models.assetsbundle import AssetsBundle
+from odoo.modules import get_module_path
 from odoo.tools.misc import file_path
 
 MAJOR = odoo.release.version_info[0]
@@ -29,7 +30,7 @@ SESSION_KEYS = {
 
 
 def fail(msg):
-    print('MOCK-ERROR ' + msg)
+    print('MOCK-ERROR ' + re.sub(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]+', ' ', msg)[:600])
 
 
 def jsonable(value):
@@ -206,8 +207,47 @@ def export_assets(env):
     return js, re.sub(r'url\(((?:"[^"]*"|\'[^\']*\'|[^)"\']*))\)', inline, css)
 
 
+def is_standard(module):
+    """Shipped with Odoo itself, not added for this project."""
+    path = get_module_path(module, display_warning=False) or ''
+    enterprise = get_module_path('web_enterprise', display_warning=False)
+    roots = [os.path.dirname(os.path.dirname(os.path.abspath(odoo.__file__ or odoo.release.__file__)))] + ([os.path.dirname(enterprise)] if enterprise else [])
+    return any(os.path.abspath(path).startswith(os.path.abspath(root) + os.sep) for root in roots)
+
+
+def custom_parts(env, mock, views, models, menus):
+    """Fields and buttons of the exported views that come from the project's own modules: the customer copy may show too much."""
+    own = {f['name'] for f in mock.get('fields', [])}
+    used = set(re.findall(r'<(?:field|button)[^>]*?\sname="(\w+)"', ' '.join(v['arch'] for v in views.values()))) - own
+    found, known = {}, {}
+    for field in env['ir.model.fields'].sudo().search([('model', 'in', sorted(models)), ('name', 'in', sorted(used))]):
+        modules = [m.strip() for m in (field.modules or '').split(',') if m.strip()]
+        if not any(known.setdefault(m, is_standard(m)) for m in modules):
+            found[field.name] = field.field_description
+    for model in models:
+        for name in used - set(env[model]._fields):
+            makers = [c.__dict__[name] for c in type(env[model]).__mro__ if name in c.__dict__ and getattr(c.__dict__[name], '__module__', '').startswith('odoo.addons.')]
+            module = makers[-1].__module__.split('.')[2] if makers else None
+            if module and not known.setdefault(module, is_standard(module)):
+                found[name] = 'button'
+    # buttons that open an action (their name is its number), and menus of the apps shown
+    def added(model, ids):
+        rows = env['ir.model.data'].sudo().search([('model', 'in', model), ('res_id', 'in', ids)])
+        return {row.res_id for row in rows if not known.setdefault(row.module, is_standard(row.module))}
+    kinds = ['ir.actions.act_window', 'ir.actions.server', 'ir.actions.report', 'ir.actions.client', 'ir.actions.act_url']
+    found.update({str(i): 'button that opens an action' for i in added(kinds, [int(n) for n in used if n.isdigit()])})
+    shown = {m['id']: m['name'] for key, m in menus.items() if key != 'root'}
+    found.update({'menu:%s' % i: shown[i] for i in added(['ir.ui.menu'], list(shown))})
+    return found
+
+
+def short(name):
+    """"Acme Trading L.L.C" is also "Acme Trading"."""
+    return re.sub(r'[\s,.-]+(l\.?\s?l\.?\s?c|ltd|limited|inc|corp|co|company|fze|fzco|fzc|fz|pjsc|psc|plc|est|gmbh|s\.?a\.?(r\.?l)?|b\.?v|w\.?l\.?l)\.?$', '', name or '', flags=re.I).strip()
+
+
 def private_names(env):
-    """Names that identify the real database. build.py refuses a file that contains one of them."""
+    """Names that identify the real database. build.py and record.py refuse a file that shows one of them."""
     companies = env['res.company'].sudo().search([])
     users = env['res.users'].sudo().with_context(active_test=False).search([], limit=2000)
     names = {env.cr.dbname, *companies.mapped('name'), *companies.mapped('email'), *companies.mapped('vat'),
@@ -216,7 +256,15 @@ def private_names(env):
     generic = {'admin', 'administrator', 'odoobot', 'public user', 'default', 'user', 'demo', 'portal', 'my company', 'yourcompany',
                'default user template', 'portaltemplate', 'portal user template', 'mitchell admin', 'marc demo', '__system__',
                'false', 'odoo', 'http://localhost:8069', 'example company', 'demo user', 'public'}
-    return sorted(n for n in names if n and len(str(n)) >= 5 and str(n).lower() not in generic)
+    names |= {short(n) for n in companies.mapped('name')}
+    # contacts of more than one word; the ones that Odoo itself ships are no secret
+    shipped = set(env['ir.model.data'].sudo().search([('model', '=', 'res.partner')]).filtered(lambda d: is_standard(d.module)).mapped('res_id'))
+    partners = [p for p in env['res.partner'].sudo().with_context(active_test=False).search_read([], ['name'], limit=50000) if p['id'] not in shipped]
+    contacts = {n for p in partners if p['name'] for n in (p['name'], short(p['name'])) if ' ' in n.strip()}
+
+    def wanted(found):
+        return sorted({str(n).strip() for n in found if n and len(str(n).strip()) >= 5 and str(n).strip().lower() not in generic})
+    return {'names': wanted(names), 'contacts': wanted(contacts - names)}
 
 
 def blocked(*args, **kwargs):
@@ -224,28 +272,35 @@ def blocked(*args, **kwargs):
 
 
 def main(env):
+    if os.environ.get('ODOO_STAGE') == 'production':
+        return fail('not on production: use a development build')
     with open(os.path.join(MOCK_DIR, 'mock.json'), encoding='utf-8') as handle:
         mock = json.load(handle)
     installed = set(env['ir.module.module'].sudo().search([('state', '=', 'installed')]).mapped('name'))
     missing = [m for m in mock.get('modules', []) if m not in installed]
     if missing:
-        return fail('MISSING_MODULES ' + ','.join(missing))
+        return fail('MISSING_MODULES ' + ','.join(m for m in missing if re.fullmatch(r'[a-z0-9_]+', str(m))))
     if MAJOR < 17:
         return fail('Odoo %s is not supported, 17.0 is the oldest' % MAJOR)
+    if os.path.exists(os.path.join(WORK, 'data.json')):   # a failed export must not leave the previous one to build from
+        os.remove(os.path.join(WORK, 'data.json'))
     env.cr.commit = blocked
     try:
         env = env(user=env.ref('base.user_admin').id, context={'lang': 'en_US', 'tz': 'UTC'})
         private = private_names(env)
+        js, css = export_assets(env)   # slow, so before the proposal: new fields lock their table until the rollback
+        env.cr.execute("SET LOCAL lock_timeout = '5s'")
         create_proposal(env, mock)
         actions, views, info = export_actions(env, mock)
         fields, rec_names = export_fields(env, set(info), mock)
         session, menus = export_session(env)
+        shown_menus = export_menus(env, menus, mock)
         data = {
             'major': MAJOR, 'enterprise': 'web_enterprise' in installed, 'actions': actions, 'views': views, 'fields': fields, 'model_info': info,
-            'rec_names': rec_names, 'session': session, 'menus': export_menus(env, menus, mock),
-            'currency_id': env.company.currency_id.id,
+            'rec_names': rec_names, 'session': session, 'menus': shown_menus,
+            'currency_id': env.company.currency_id.id, 'custom': custom_parts(env, mock, views, set(info), shown_menus),
         }
-        js, css = export_assets(env)
+        env.cr.rollback()   # give the tables free before writing the files
         os.makedirs(WORK, exist_ok=True)
         for name, content in (('app.js', js), ('app.css', css), ('data.json', json.dumps(jsonable(data))),
                               ('private.json', json.dumps(private))):
@@ -253,7 +308,7 @@ def main(env):
                 handle.write(content)
         print('MOCK-OK Odoo %s, %s actions, %s models' % (MAJOR, len(actions), len(info)))
     except Exception as error:
-        traceback.print_exc(limit=-3, file=sys.stdout)
+        print('\n'.join('  | ' + line for line in traceback.format_exc(limit=-3).splitlines()))
         fail('%s: %s' % (type(error).__name__, error))
     finally:
         env.cr.rollback()

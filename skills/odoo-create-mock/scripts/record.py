@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play every step of the live copy in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug>
 
-Both hold recorded screens and styles, none of Odoo's JavaScript. The customer copy is one file (a folder when it is too big);
+Both hold recorded screens and only the styles those screens use, none of Odoo's JavaScript. The customer copy is one file (a folder when it is too big);
 the developer copy is a folder whose small index.html holds the whole agreement as text.
 Screenshots land in <folder>/_work/shots. Chrome is driven over a pipe, so nothing has to be installed.
 """
@@ -9,6 +9,7 @@ import base64
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,15 @@ CHROMES = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browse
 
 class Chrome:
     def __init__(self):
+        """In its own sandbox where the machine allows that; some containers do not."""
+        try:
+            self.start([])
+        except (RuntimeError, OSError):
+            self.close()
+            print('Chrome cannot use its own sandbox on this machine, running without it')
+            self.start(['--no-sandbox'])
+
+    def start(self, extra):
         binary = next((p for p in map(shutil.which, CHROMES) if p), None)
         if not binary:
             sys.exit('Chrome is not installed here: the copies to share cannot be recorded. The live copy still works.')
@@ -34,8 +44,8 @@ class Chrome:
             os.dup2(a, 3)
             os.dup2(b, 4)
         self.process = subprocess.Popen(
-            [binary, '--headless=new', '--remote-debugging-pipe', '--no-first-run', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
-             '--disable-dev-shm-usage', '--window-size=1440,900', '--user-data-dir=' + self.profile, 'about:blank'],
+            [binary, '--headless=new', '--remote-debugging-pipe', '--no-first-run', '--disable-gpu', '--hide-scrollbars', '--host-resolver-rules=MAP * ~NOTFOUND',
+             '--disable-dev-shm-usage', '--window-size=1440,900', '--user-data-dir=' + self.profile, *extra, 'about:blank'],
             preexec_fn=wire, close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(to_read)
         os.close(to_write)
@@ -98,7 +108,71 @@ class Chrome:
         shutil.rmtree(self.profile, ignore_errors=True)
 
 
+PIECES = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|url\([^)"\']*\)|/\*.*?\*/|[{};]', re.S)
+
+
+def rules(css):
+    """The top-level rules of a stylesheet: (what comes before the braces, what is inside or None)."""
+    depth = start = inside = 0
+    for piece in PIECES.finditer(css):
+        mark = piece.group()
+        if mark == '{':
+            if not depth:
+                before, inside = css[start:piece.start()].strip(), piece.end()
+            depth += 1
+        elif mark == '}' and depth:
+            depth -= 1
+            if not depth:
+                yield before, css[inside:piece.start()]
+                start = piece.end()
+        elif mark == ';' and not depth:
+            yield css[start:piece.end()].strip(), None
+            start = piece.end()
+
+
+def selectors(before):
+    return [s.strip() for s in re.split(r',(?![^(\[]*[)\]])', before) if s.strip()]
+
+
+def every_selector(css):
+    for before, inside in rules(css):
+        if inside is not None and before.startswith(('@media', '@supports', '@layer', '@container')):
+            yield from every_selector(inside)
+        elif inside is not None and not before.startswith('@'):
+            yield from selectors(before)
+
+
+def only_used(css, unused):
+    out = []
+    for before, inside in rules(css):
+        if inside is None:
+            out.append(before)
+        elif before.startswith(('@media', '@supports', '@layer', '@container')):
+            inner = only_used(inside, unused)
+            out += ['%s{%s}' % (before, inner)] if inner else []
+        elif before.startswith('@'):
+            out.append('%s{%s}' % (before, inside))
+        else:
+            keep = [s for s in selectors(before) if s not in unused]
+            out += ['%s{%s}' % (','.join(keep), inside)] if keep else []
+    return '\n'.join(out)
+
+
+# States such as :hover are left out of the test, and what Chrome cannot test is kept
+UNUSED = '''const docs = FRAMES.flat().map((f) => { const d = new DOMParser().parseFromString(f.html, "text/html"); d.documentElement.className = f.root + " mock-pink"; d.body.className = f.body; return d; });
+    return SELECTORS.filter((s) => { let t = s, old; do { old = t; t = t.replace(/::?[\\w-]+(\\([^()]*\\))?/g, "\\u0001"); } while (t !== old);
+        t = t.replace(/(^|[\\s>+~,])\\u0001+/g, "$1*").replace(/\\u0001/g, ""); try { return !docs.some((d) => d.querySelector(t)); } catch { return false; } });'''
+
+
+def styles_used(chrome, css, frames):
+    css = PIECES.sub(lambda m: '' if m.group().startswith('/*') else m.group(), css)
+    unused = chrome.run(UNUSED.replace('FRAMES', build.as_js(frames), 1).replace('SELECTORS', build.as_js(sorted(set(every_selector(css)))), 1))
+    return only_used(css, set(unused))
+
+
 def main(folder):
+    for old in build.outputs(folder)[1:]:   # the older copies to share: never left behind when this run stops
+        shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
     mock = json.loads(build.read(folder, 'mock.json'))
     live, customer, developer = build.names(folder)
     shots = os.path.join(folder, '_work', 'shots')
@@ -111,7 +185,7 @@ def main(folder):
         if not chrome.run('''let ok = false; MOCK_CLIENT.ready.then(() => { ok = true; });
                 for (let i = 0; i < 150 && !ok; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 20 && MOCK_CLIENT.log.some(l => l.startsWith("ERROR"))) { break; } }
                 return ok;'''):
-            sys.exit('Odoo did not start in the page:\n- ' + '\n- '.join(chrome.run('return MOCK_CLIENT.log')))
+            sys.exit('Odoo did not start in the page:\n- ' + '\n- '.join(map(build.one_line, chrome.run('return MOCK_CLIENT.log'))))
         chrome.shot(os.path.join(shots, '00-first-page.jpg'))
         for index, step in enumerate(mock['steps']):
             chrome.run('await MOCK_SHELL.go(%d); await new Promise(r => setTimeout(r, 250));' % index)
@@ -125,12 +199,13 @@ def main(folder):
             problems += ['step %s: nothing on the screen for the note at %s' % (index + 1, m) for m in sorted(missing)]
             frames.append(taken)
         problems += chrome.run('return MOCK_CLIENT.log')
-        css, page, full = build.read(folder, '_work', 'app.css'), build.page_data(mock, False), build.page_data(mock, True)
-        found = build.leaks([page, full, frames], json.loads(build.read(folder, '_work', 'private.json')))
+        page, full = build.page_data(mock, False), build.page_data(mock, True)
+        private, data = json.loads(build.read(folder, '_work', 'private.json')), json.loads(build.read(folder, '_work', 'data.json'))
+        css = styles_used(chrome, build.read(folder, '_work', 'app.css'), frames)
+        found = build.leaks([page, full, frames, css], private) + build.leaks(build.visible(frames), private, written=True)
         if found:
-            sys.exit('STOPPED: real names from this database are on the screens: ' + ', '.join(found[:10]))
+            sys.exit('STOPPED: real names from this database are on the screens: ' + ', '.join(sorted(set(found))[:10]))
         single = customer + '.html'
-        shutil.rmtree(customer, ignore_errors=True)
         build.write(single, build.html(mock['title'], css, [
             build.script('window.MOCK_PAGE=%s;window.MOCK_FRAMES=%s;' % (build.as_js(page), build.as_js(frames))),
             build.script(build.read(build.HERE, 'shell.js')), build.script(build.read(build.HERE, 'review.js'))], build.RECORDED_CSP, recorded=True))
@@ -157,7 +232,13 @@ def main(folder):
         chrome.close()
     print('customer:  %s\ndeveloper: %s (first page %d KB) and %s.zip\n%s screens, screenshots in %s' % (
         single, os.path.join(developer, 'index.html'), first / 1000, developer, sum(map(len, frames)), shots))
-    print('PROBLEMS\n- ' + '\n- '.join(problems) if problems else 'OK: no problems')
+    on_screen = {n for taken in frames for f in taken for n in re.findall(r'\b(?:data-)?name="(\w+)"', f['html'])}
+    text = build.plain(build.visible(frames))
+    custom = [build.one_line('%s (%s)' % (label, name.split(':')[0])) for name, label in sorted(data.get('custom', {}).items())
+              if name in on_screen or name.startswith('menu:') and label in text]
+    if custom:
+        print('CUSTOM PARTS of this database are on the screens, ask if the customer may see them: %s' % ', '.join(custom))
+    print('PROBLEMS\n- ' + '\n- '.join(map(build.one_line, problems)) if problems else 'OK: no problems')
     sys.exit(1 if problems else 0)
 
 

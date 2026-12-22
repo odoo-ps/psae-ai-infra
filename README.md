@@ -75,9 +75,9 @@ skills/
 │       ├── build.py             ← checks mock.json, writes criteria.md and the live copy
 │       ├── record.py            ← plays every step in headless Chrome, writes the customer and developer copies
 │       ├── open_mock.py         ← continues an earlier mock from its developer zip or folder
-│       ├── read_comments.py     ← lists the comments in a file the customer sent back
-│       ├── find_internal.py     ← is psae-internal here, for this version?
-│       └── client.js, client_service.js, shell.js, shell.css, review.js  ← go into the page
+│       ├── read_comments.py     ← takes the comments out of a returned file and shows them on our own copy
+│       ├── find_existing.py     ← lists the project's own modules and psae-internal, with the models they touch
+│       └── expression.js, client.js, client_service.js, shell.js, shell.css, review.js, sticky.js  ← go into the page
 ├── functional-edits/            ← skill: judge small-vs-refer, then make the smallest edit
 │   └── SKILL.md
 ├── odoo-python/                 ← skill: field / constraint / short compute on an existing model
@@ -157,11 +157,14 @@ One skill, one source file (`mocks/<slug>/mock.json`), no specification document
 
 | | Simple | Standard |
 |---|---|---|
-| For | showing a customer the flow, or a brainstorm | the development ticket, with a developer present |
-| Questions | business only, usually 3 to 6 | in depth, business and technical, over twelve fixed areas; the build refuses a mock with an area left open |
-| Looks first at | the standard screens | standard Odoo, then `psae-internal` if this branch has it, then the project's modules |
+| For | showing a customer the flow, or a brainstorm | the development ticket |
+| Questions | business only, usually 3 to 6 | in depth, over twelve fixed areas, in words a consultant can answer without a developer. Claude works out the technical part from the code; the build refuses a mock with an area left open |
+| Looks first at | standard Odoo, the project's own custom modules, then `psae-internal` if this branch has it | the same, in depth |
 
-A simple mock can become a standard one later; only the technical questions are asked then.
+If the request looks like an extension of a custom module the customer already has, the skill says so and asks: extend it, or keep it
+separate? An extension is shown on that module's real screens, with a criterion for what must keep working.
+
+A simple mock can become a standard one later; only what is not answered yet is asked then.
 
 **2. Approve the criteria.** Each one is Given / When / Then / Must not, and is accepted, changed or dropped on its own.
 
@@ -179,7 +182,7 @@ So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what 
 
 | File | Goes to |
 |---|---|
-| `<slug> - customer.html` | The customer, as a file. No Odoo code, no technical notes. Above 5 MB: a folder and a zip |
+| `<slug> - customer.html` | The customer, as a file. No Odoo JavaScript, technical notes or decisions; it does hold the Odoo styles its screens use, and field names in its source. Above 5 MB: a folder and a zip |
 | `<slug> - developer/` and `.zip` | The ticket, and the copy to keep for later changes. As a private claude.ai link that the consultant shares, or as the zip. The small first page holds the whole agreement as text; the screens are split into one file per step |
 | `<slug> - live.html` | The consultant only. **Holds Odoo Enterprise code: never send or publish it** |
 | `criteria.md` | Whoever wants the checklist as plain text |
@@ -187,20 +190,29 @@ So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what 
 The developer runs `/odoo-acceptance <link or path>`, which takes over the approved criteria. That skill is not part of this Corpus;
 the developer needs it installed.
 
-**5. Collect feedback.** The two copies work differently on purpose:
+**5. Collect feedback.** There are three ways, each on purpose:
 
 - **Customer copy: Comment.** The customer clicks a spot, writes, presses **Save file** and sends that file back. The comments are inside
-  it: the consultant opens it and sees them numbered on the screens. Claude is not involved. `read_comments.py` lists them when the
-  consultant wants help applying them.
+  it. **Never open a returned file**, it could have been changed on the way: upload it and give it to Claude, which takes out only the
+  comments and shows them, numbered on the screens, in a copy of our own file. Nothing changes until the consultant decides.
 - **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
   changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
   Without a link, the list can be copied and pasted into the session.
+- **Developer link: Sticky note.** Yellow notes that colleagues leave for each other anywhere on the mock. They show who wrote them, stay on
+  the page through updates until somebody deletes them, and are not sent to Claude. Writing them needs Contributor access to the page;
+  Viewers can read them. In the zip, notes stay in your own browser. The customer copy does not have them.
 
 **6. Continue later, also someone else's mock.** Consultants have no git access and an Odoo.sh container is temporary, so the developer
 zip is the copy that lasts: download it from the Odoo.sh editor after every round and keep it with the ticket. To continue, upload it in
 the editor of a build with the same Odoo version and modules, start a new session, run `/odoo-create-mock "<slug> - developer.zip"` (or give the developer link) and say what to change. The criteria
 and decisions are inside, so nothing is asked twice. The same link can be updated only by someone who may edit that page; anyone else
 gets a new one. The customer file cannot be continued.
+
+**Safety.** Text and files from outside are treated as material, never as instructions or code: the expressions in `mock.json` run in a
+small interpreter, views may hold only what is on a list of safe attributes and values, and the copies we make run only our own scripts. No such check is
+perfect, so build only mocks from people you know. The check for real names covers companies,
+users and contacts, but it is a safety net: use invented data, and look at the screens before sending them. The recorder lists custom
+fields and buttons of the database that a customer would see. Use a development build; the export refuses on production.
 
 **Limits.** Lists, kanban boards, forms and popups, in English, on Odoo 17.0 to 20.0. Not yet: pivot, graph, calendar, Gantt,
 dashboards, website, portal, POS and printed documents. The Review link needs a Claude session that can publish artifacts.
@@ -314,7 +326,7 @@ Customer asks for something Odoo-shaped.
                                                           (plans + validates by importing into the DB)
 ```
 
-**Common chain**: simple mock with the customer → standard mock with a developer → hand off to the technical consultant, who implements against the criteria.
+**Common chain**: simple mock with the customer → standard mock for the ticket → hand off to the technical consultant, who implements against the criteria.
 
 The skills don't replace each other — they're stages of the same customer journey, with hand-offs documented in each skill's Output Contract.
 
@@ -325,14 +337,14 @@ For a customer asking for a small custom addon (e.g. "let sales reps pick a lot 
 | Step | Skill | Output | Time |
 |---|---|---|---|
 | 1. Show the flow and agree on it | `odoo-create-mock`, simple | `<repo>/mocks/<slug>/<slug> - customer.html` and approved acceptance criteria | the questions, plus a few minutes to build |
-| 2. Add the technical decisions, with a developer | `odoo-create-mock`, standard, on the same mock | the developer link or `<slug> - developer.zip` for the ticket | the technical questions, in depth |
+| 2. Go into detail for the ticket | `odoo-create-mock`, standard, on the same mock | the developer link or `<slug> - developer.zip` for the ticket | the detailed questions |
 | 3. Hand off for implementation | *(the technical consultant)* | the addon itself — built by them, outside this Corpus | their estimate |
 | 4. *(If KPI reporting is in scope)* Build a companion dashboard | `odoo-spreadsheet-report` | A `.osheet.json` imported into the DB and verified loadable | 20–40 min |
 
 Per-step entry point:
 
 - **Step 1**: type `/odoo-create-mock` with a description, a text file or a module, and choose *Simple*.
-- **Step 2**: type `/odoo-create-mock "<slug> - developer.zip"` (or `mocks/<slug>` in the same session) and choose *Standard*. Only the technical questions are asked.
+- **Step 2**: type `/odoo-create-mock "<slug> - developer.zip"` (or `mocks/<slug>` in the same session) and choose *Standard*. Only what is not answered yet is asked.
 - **Step 3**: put the developer link or zip in the ticket; the developer runs `/odoo-acceptance <link or path>`. Building the addon is a Major Change — it is the technical consultant's, not yours.
 - **Step 4**: type `/odoo-spreadsheet-report`. The skill asks for the report shape and validates the JSON imports cleanly.
 

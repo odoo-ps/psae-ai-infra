@@ -46,7 +46,9 @@ A step: `title`, `text`, `criteria`, `action`, and one of `record` (name), `new:
 
 ## How it behaves
 
-Expressions are JavaScript. `r` is the record (`r.partner_id.name`, `r.order_line`), `parent` the record a popup was opened
+Expressions look like JavaScript but are read by our own small interpreter, so an expression cannot run other code: values, `.field`,
+`+ - * / %`, comparisons, `&& || ! ??`, `a ? b : c`, `?.`, arrow functions, and the usual text, list and number methods (`filter`, `map`, `find`,
+`reduce`, `includes`, `slice`, `toFixed`, `Math.round` …). No assignments, statements, `new` or `Date`. `r` is the record (`r.partner_id.name`, `r.order_line`), `parent` the record a popup was opened
 from. Helpers: `sum(rows, "field")`, `money(n)`, `today()`, `next()`, `records("model")`.
 
 | Key | Content |
@@ -70,7 +72,10 @@ A button rule: `error` (text with `${…}`), `set`, `set_parent`, `create` (`{"m
 | `Odoo marks … as missing or invalid` | Give the field a value in `records` or `defaults` |
 | `nothing found for …` | The field or button is not on the screen: check `invisible` and `readonly` in the view |
 | `no <model> "<name>"` | `record` must match a name in `records` |
-| `EXPRESSION …` | Error in the JavaScript |
+| `EXPRESSION …` | Error in the expression, or something it does not support |
+| `view …: … is not allowed`, `… not plain enough` | Views are plain markup. Labels and Odoo conditions (`invisible`, `domain`, `context`, `options` …) take any text without `` ` ``, `\` or `${`; every other attribute only letters, digits and `. , : ; / % # @ -`. `t-` expressions: no `[ ]`, assignments or functions, and only simple calls such as `includes()`; change them as a whole, not with `add` or `separator` |
+| `answers: … may not be answered here` | Views always come from the database; change them under `views` |
+| `CUSTOM PARTS of this database …` | Not an error. Ask the consultant whether the customer may see them; if not, hide them with a view |
 | `ERROR …`, `STEP …` | A widget got a value of the wrong shape. Usually a field that needs a value, or a missing answer |
 
 Seen on the screenshots:

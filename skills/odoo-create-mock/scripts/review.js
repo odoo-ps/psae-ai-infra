@@ -133,6 +133,7 @@ async function submit(button) {
 toggle.onclick = () => { on = !on; open = moving = null; render(); };
 
 window.MOCK_REVIEW = {
+    spot, find, place,   // for sticky.js
     get on() { return on || commenting; }, painted() { preview(); pins(); if (on && !open) { render(); } }, line, list: () => list,
     click(el) {
         const s = S.state(), hit = spot(el);

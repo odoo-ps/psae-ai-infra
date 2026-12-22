@@ -5,17 +5,21 @@
 The customer and developer copies are made by record.py. Standard library only.
 """
 import base64
+import hashlib
+import html as markup
 import json
 import os
 import re
 import shutil
 import sys
 import time
+import xml.etree.ElementTree as ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, '..', 'assets')
-CSP = ("default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; "
-       "font-src data:; connect-src 'none'; form-action 'none'")
+# SCRIPTS becomes the fingerprint of each script we put in the page: a script or handler that came from elsewhere does not run
+CSP = ("default-src 'none'; script-src SCRIPTS 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; "
+       "font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")   # Odoo compiles its own templates: unsafe-eval, live copy only
 RECORDED_CSP = CSP.replace(" 'unsafe-eval'", '')
 AREAS = ('reuse', 'rule', 'triggers', 'data', 'screens', 'access', 'undo', 'company', 'volume', 'existing', 'connections', 'unchanged')
 TOO_BIG = 5e6   # bytes: a customer copy above this becomes a folder, one file per step
@@ -38,11 +42,83 @@ def data_uri(name, mime):
 
 
 def script(content):
+    content = content.replace('\r\n', '\n').replace('\r', '\n')   # as the browser reads it, for the fingerprint
     return '<script>%s</script>' % re.sub(r'</(script)', r'<\\/\1', content, flags=re.I).replace('<!--', '<\\!--')
 
 
 def as_js(value):
     return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
+
+
+# Odoo turns a view into JavaScript, so what a mock brings in is held to a list of what is known to be safe; anything else is refused
+VIEW_TAGS = {'script', 'iframe', 'frame', 'object', 'embed', 'link', 'style', 'meta', 'base', 'animate', 'set', 'foreignobject'}
+TEXT = {'string', 'help', 'placeholder', 'title', 'confirm', 'confirm-title', 'confirm-label', 'cancel-label', 'aria-label', 'alt', 'sum', 'avg', 'data-tooltip', 'href', 'text', 'bg_color'}
+PYTHON = {'invisible', 'readonly', 'required', 'column_invisible', 'domain', 'filter_domain', 'context', 'options', 'digits', 'colors', 'attrs', 'states', 'expr', 'default_order'}
+PLAIN = re.compile(r'[\w\s.,:;/%#@-]*')   # every other attribute: no quotes, brackets, = or +
+TEMPLATE = {'t-if', 't-elif', 't-else', 't-esc', 't-out', 't-value', 't-foreach', 't-key'}
+TEMPLATE_NAMES = {'t-name', 't-as', 't-set', 't-call'}
+NOT_PLAIN = re.compile(r'[`\[\]\\;]|=>|(?<![=!<>])=(?!=)|\+\+|--|__|\)\s*\(|\?\.\s*\(|\b(constructor|prototype|window|document|globalThis|self|top|parent|location|function|new|eval|'
+                       r'import|Function|Object|Array|RegExp|Reflect|Promise|console|debugger|return|void|apply|bind|call|ownerDocument|defaultView)\b')
+CALLS = {'includes', 'indexOf', 'startsWith', 'endsWith', 'toFixed', 'toString', 'toLowerCase', 'toUpperCase', 'trim', 'slice', 'round', 'floor', 'ceil', 'abs', 'min', 'max',
+         'and', 'or', 'not', 'in', 'if', 'else', 'kanban_image', 'kanban_color', 'kanban_getcolor'}
+VIEW_ANSWER = re.compile(r'^(get_views?|load_views|fields_view_get|render.*|.*arch.*)$', re.I)   # a fixed answer may not bring in a view of its own
+
+
+def breaks_out(node):
+    """Odoo pastes parts of a view into the JavaScript it makes: these characters would end the text there."""
+    found = [(k, v) for k, v in node.items() if re.search(r'[`\\]|\$\{', k + v)
+             or k in ('class', 'widget', 'name', 'id') and re.search(r'[\'"]', v) and not re.search(r'#\{|\{\{', v)]
+    return found + [('text', t) for t in (node.text, node.tail) if t and re.search(r'[`\\]|\$\{', t)]
+
+
+def one_line(value):
+    """Text of a mock may come from somebody else: on one line it cannot pass for output of these scripts."""
+    return re.sub(r'[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e]+', ' ', str(value))[:400]
+
+
+def plain_expression(value):
+    return not NOT_PLAIN.search(value) and all(word in CALLS for word in re.findall(r'([\w$]+)\s*\(', value))
+
+
+def safe_value(name, value):
+    """Can this attribute hold this value without becoming a script?"""
+    if name.startswith('t-attf-'):
+        parts = r'\{\{([^{}]*)\}\}|#\{([^{}]*)\}'
+        return bool(PLAIN.fullmatch(re.sub(parts, '', value))) and all(plain_expression(a or b) for a, b in re.findall(parts, value))
+    if name in TEMPLATE or name.startswith('t-att-'):
+        return plain_expression(value)
+    if name in TEXT or name in PYTHON or name.startswith('decoration-'):
+        return not re.search(r'[`\\]|\$\{', value) and not (name == 'href' and not re.match(r'(https?:|mailto:|tel:|/|#|$)', value))
+    value = re.sub(r'%\(([\w.]+)\)d', r'\1', value) if name == 'name' else value   # %(module.action)d
+    return bool(PLAIN.fullmatch(value)) and not re.match(r'\s*(javascript|data|vbscript)\s*:', value, re.I)
+
+
+def view_errors(number, arch):
+    if '<!' in arch.replace('<!--', '') or '<?' in arch:
+        return ['view %s: no DOCTYPE, ENTITY, CDATA or <?' % number]
+    try:
+        nodes = list(ElementTree.fromstring(arch).iter())
+    except ElementTree.ParseError as error:
+        return ['view %s: %s' % (number, error)]
+    errors = []
+    for node in nodes:
+        if not re.fullmatch(r'[a-z][a-z0-9_-]*', node.tag) or node.tag in VIEW_TAGS:   # a capital letter would make it a component
+            errors.append('view %s: <%s> is not allowed' % (number, node.tag))
+        errors += ['view %s: the text "%s" holds ` or \\ or ${' % (number, t[:40]) for k, t in breaks_out(node) if k == 'text']
+        values = list(node.items())
+        if node.tag == 'attribute':   # <attribute name="x">value</attribute> of an inherited view
+            target, pieces = node.get('name') or '', [node.get(k) for k in ('add', 'remove', 'separator') if node.get(k)]
+            if target.startswith('t-') and pieces:
+                errors.append('view %s: %s is changed as a whole, without add, remove or separator' % (number, target))
+            values = [(k, v) for k, v in values if k not in ('add', 'remove', 'separator')] + [(target, v) for v in [node.text or '', *pieces]]
+        for name, value in values:
+            known = name in TEMPLATE or name in TEMPLATE_NAMES or name.startswith(('t-att-', 't-attf-')) and not re.match(r't-attf?-(on|srcdoc|src|href|t-|block-)', name)
+            if not re.fullmatch(r'[a-z][a-z0-9_-]*', name) or name.startswith('t-') and not known or name.startswith('block-') or name == 'srcdoc' \
+                    or name.startswith('on') and name != 'on_change':
+                errors.append('view %s: the attribute %s is not allowed' % (number, name[:40]))
+            elif not safe_value(name, value):
+                errors.append('view %s: %s="%s" is not plain enough, it could run as a script' % (number, name, value[:60]))
+    return errors
 
 
 def check(mock):
@@ -76,8 +152,12 @@ def check(mock):
     if not mock.get('approved'):
         errors.append('"approved" is empty: the consultant has not approved the criteria yet')
     for field in mock.get('fields', []):
-        if not field['name'].startswith('x_'):
+        if not re.fullmatch(r'x_[a-z0-9_]+', field['name']):
             errors.append('field %s: use an x_ name here, the final name goes in technical.fields' % field['name'])
+    errors += ['modules: %s is not a module name' % ascii(m)[:60] for m in mock.get('modules', []) if not re.fullmatch(r'[a-z0-9_]+', str(m))]
+    errors += ['answers: %s may not be answered here, views come from the database' % ascii(k)[:80] for k in mock.get('answers', {}) if VIEW_ANSWER.search(str(k).rsplit('.', 1)[-1])]
+    for number, view in enumerate(mock.get('views', []), 1):
+        errors += view_errors(number, view.get('arch', ''))
     return errors
 
 
@@ -131,14 +211,27 @@ def page_data(mock, internal):
             'icon': data_uri('odoo-icon.svg', 'image/svg+xml'), 'logo': data_uri('odoo-logo.png', 'image/png')}
 
 
-def pattern(name):
-    return re.compile(r'(?<![\w-])%s(?![\w-])' % re.escape(name))
+def plain(value):
+    """All text in `value` as a reader sees it: entities decoded, any kind of space as one space."""
+    if isinstance(value, dict):
+        return '\n'.join('%s\n%s' % (k, plain(v)) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return '\n'.join(map(plain, value))
+    return re.sub(r'\s+', ' ', re.sub(r'[\u00ad\u200b-\u200f\u2060\ufeff]', '', markup.unescape(markup.unescape(str(value)))))
+
+
+def pattern(name, written=True):
+    """Upper and lower case count as the same, except for a single word in Odoo's own markup: there a login such as "light" is a class."""
+    flags = re.I if written or re.search(r'[\s@.]', name) else 0
+    if written:   # "Acme-Trading" and "Acme Trading-owned" too
+        return re.compile(r'(?<!\w)%s(?!\w)' % r'[\s_-]+'.join(map(re.escape, re.split(r'[\s_-]+', name.strip()))), flags)
+    return re.compile(r'(?<![\w-])%s(?![\w-])' % re.escape(re.sub(r'\s+', ' ', name)), flags)
 
 
 def scrub(value, private, stand_in):
     if isinstance(value, str):
         for name in private:
-            value = pattern(name).sub(stand_in, value)
+            value = pattern(name, False).sub(stand_in, value)
         return value
     if isinstance(value, list):
         return [scrub(v, private, stand_in) for v in value]
@@ -146,14 +239,23 @@ def scrub(value, private, stand_in):
 
 
 def leaks(value, private, written=False):
-    """Real names found in any text of `value`. A plain lowercase word (a login such as "light") also occurs in Odoo's own
-    markup, so it only counts in what was written for the mock (`written`)."""
-    content = json.dumps(value, ensure_ascii=False)
-    return [n for n in private if (written or not re.fullmatch(r'[a-z]+', n)) and pattern(json.dumps(n, ensure_ascii=False)[1:-1]).search(content)]
+    """Real names found in `value`: a safety net, not a guarantee. `private` holds `names` (companies, users, this database) and
+    `contacts`, too many and too ordinary to look for in Odoo's own code: they count in what was written for the mock and on screens."""
+    content = plain(value)
+    low = content.lower()
+    names = [n for n in private['names'] if written or not re.fullmatch(r'[a-z]+', n)] + (private['contacts'] if written else [])
+    return [n for n in names if re.split(r'[\s_-]+', n.strip())[0].lower() in low and pattern(n, written).search(content)]
+
+
+def visible(frames):
+    """What a reader sees on the recorded screens: the text between tags, and the values and hints in fields."""
+    found = [f['html'] for taken in frames for f in taken]
+    return [re.sub(r'<[^>]*>', '\n', h) for h in found] + [v for h in found for v in re.findall(r'\b(?:value|title|placeholder|alt|aria-label)="([^"]*)"', h)]
 
 
 def html(title, css, scripts, csp=CSP, internal=False, recorded=False):
-    policy = '<meta http-equiv="Content-Security-Policy" content="%s">' % csp
+    prints = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s[8:-9].encode()).digest()).decode() for s in scripts if s.startswith('<script>')]
+    policy = '<meta http-equiv="Content-Security-Policy" content="%s">' % csp.replace('SCRIPTS', ' '.join(prints))
     if recorded:   # only as a file: a published page has its own policy, and comments have to get through
         policy = '<script>if (location.protocol === "file:") { document.write(%s); }</script>' % as_js(policy)
     style = '<link rel="stylesheet" href="files/odoo.css">' if css is None else '<style>%s</style>' % re.sub(r'</(style)', r'<\\/\1', css, flags=re.I)
@@ -189,12 +291,14 @@ def write_folder(folder, mock, page, frames, css, internal):
         write(os.path.join(files, 'step-%02d.js' % number), 'window.MOCK_FRAMES[%d]=%s;' % (number - 1, as_js(taken)))
     write(os.path.join(files, 'shell.js'), read(HERE, 'shell.js'))
     write(os.path.join(files, 'review.js'), read(HERE, 'review.js'))
-    scripts = ['page.js'] + ['step-%02d.js' % n for n in range(1, len(frames) + 1)] + ['shell.js', 'review.js']
+    if internal:   # notes between colleagues: never in the customer copy
+        write(os.path.join(files, 'sticky.js'), read(HERE, 'sticky.js'))
+    scripts = ['page.js'] + ['step-%02d.js' % n for n in range(1, len(frames) + 1)] + ['shell.js', 'review.js'] + (['sticky.js'] if internal else [])
     text = ''
     if internal:
         write(os.path.join(files, 'mock.json'), json.dumps(mock, ensure_ascii=False, indent=1))
         text = '<script type="text/markdown" id="agreement">\n%s\n</script>\n' % agreement(mock).replace('<', '&lt;')
-    csp = RECORDED_CSP.replace("script-src", "script-src 'self' file:").replace("style-src", "style-src 'self' file:")
+    csp = RECORDED_CSP.replace("script-src SCRIPTS", "script-src 'self' file:").replace("style-src", "style-src 'self' file:")
     index = os.path.join(folder, 'index.html')
     write(index, html(mock['title'], None, [text] + ['<script src="files/%s"></script>' % s for s in scripts], csp, internal, True))
     return os.path.getsize(index)
@@ -205,11 +309,19 @@ def names(folder):
     return [os.path.join(folder, '%s - %s' % (slug, kind)) for kind in ('live.html', 'customer', 'developer')]
 
 
+def outputs(folder):
+    live, customer, developer = names(folder)
+    return [p for p in (live, customer + '.html', customer, customer + '.zip', developer, developer + '.zip') if os.path.lexists(p) and not os.path.islink(p)]
+
+
 def main(folder, only_check):
+    if not only_check:   # never leave an older copy behind that could be sent by mistake
+        for old in outputs(folder):
+            shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
     mock = json.loads(read(folder, 'mock.json'))
     errors = check(mock)
     if errors:
-        sys.exit('NOT READY\n- ' + '\n- '.join(errors))
+        sys.exit('NOT READY\n- ' + '\n- '.join(map(one_line, errors)))
     write(os.path.join(folder, 'criteria.md'), criteria_md(mock))
     write(os.path.join(folder, '.gitignore'), '_work/\n*.html\n*.zip\n* - customer/\n* - developer/\n')
     if only_check:
@@ -218,9 +330,14 @@ def main(folder, only_check):
     if not os.path.exists(os.path.join(work, 'data.json')):
         sys.exit('Nothing exported yet: run export.py in the Odoo shell first and look for MOCK-OK')
     data, private = json.loads(read(work, 'data.json')), json.loads(read(work, 'private.json'))
+    if not isinstance(private, dict):
+        sys.exit('This export is from an older version of the skill: run export.py again')
     if int(str(mock['version']).split('.')[0]) != data['major']:
         sys.exit('mock.json says Odoo %s but this database runs %s' % (mock['version'], data['major']))
-    data['session'] = scrub(data['session'], private, 'Example')
+    whole = ['%s: %s="%s"' % (key, k, v[:60]) for key, view in data['views'].items() for node in ElementTree.fromstring(view['arch']).iter() for k, v in breaks_out(node)]
+    if whole:   # also what two parts of a view make together
+        sys.exit('STOPPED: a view holds ` or \\ or ${ or a quote in a class, which could run as a script:\n- ' + '\n- '.join(map(one_line, whole[:10])))
+    data['session'] = scrub(data['session'], private['names'], 'Example')
     page = page_data(mock, True)
     found = leaks(data, private) + leaks(mock, private, written=True)
     if found:
@@ -229,7 +346,7 @@ def main(folder, only_check):
     out = names(folder)[0]
     write(out, html(mock['title'], read(work, 'app.css'), [
         script('window.MOCK=%s;window.MOCK_ODOO=%s;window.MOCK_PAGE=%s;' % (as_js(mock), as_js(data), as_js(page))),
-        script(read(HERE, 'client.js')), script(read(work, 'app.js')), script(read(HERE, 'client_service.js')), script(read(HERE, 'shell.js'))]))
+        script(read(HERE, 'expression.js')), script(read(HERE, 'client.js')), script(read(work, 'app.js')), script(read(HERE, 'client_service.js')), script(read(HERE, 'shell.js'))]))
     print('OK: %s (%.1f MB). Next: record.py' % (out, os.path.getsize(out) / 1e6))
 
 

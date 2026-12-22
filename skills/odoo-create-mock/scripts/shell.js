@@ -55,7 +55,7 @@ root.innerHTML = `<style>${P.css}</style>
 <section>
 <div class="callout"><b>Interactive mock.</b> Press <b>Get started</b>, then <b>Next</b>. ${live ? "The screens are real Odoo screens on sample data: you can also type, save and open records. Each step starts again from the sample data." : "On each screen the highlighted spot shows where to click; clicking it, or Next, moves on."}</div>
 <div class="callout"><b>Numbered notes</b> <span class="pin still">1</span> explain part of a screen. Click one to read it. What this solution adds is outlined in <span class="pink">pink</span>. Both can be hidden from the bar below.</div>
-${P.internal && !live ? `<div class="callout"><b>Developer:</b> give Claude this page (its link, folder or zip) with <code>/odoo-acceptance</code>. It takes over the criteria below, already approved, and builds until each one passes.</div><div class="callout"><b>Something to change?</b> Press <b>Review</b> in the bar below, click it on the screen, and send all your changes to Claude at once.</div>` : ""}${P.internal ? "" : `<div class="callout"><b>Any remarks?</b> Press <b>Comment</b> in the bar below, then click a spot on a screen or a line of the acceptance criteria. When you are done, press <b>Save file</b> and send us that file: your comments are inside it.</div>`}
+${P.internal && !live ? `<div class="callout"><b>Developer:</b> give Claude this page (its link, folder or zip) with <code>/odoo-acceptance</code>. It takes over the criteria below, already approved, and builds until each one passes.</div><div class="callout"><b>Something to change?</b> Press <b>Review</b> in the bar below, click it on the screen, and send all your changes to Claude at once.</div><div class="callout"><b>A note for a colleague?</b> Press <b>Sticky note</b> and click where it should go. It stays there for everyone who can open this page, and is not sent to Claude.</div>` : ""}${P.internal ? "" : `<div class="callout"><b>Any remarks?</b> Press <b>Comment</b> in the bar below, then click a spot on a screen or a line of the acceptance criteria. When you are done, press <b>Save file</b> and send us that file: your comments are inside it.</div>`}
 <h2>Workflow</h2>${rows(["#", "Step", "Shows"], steps.map((s, i) => [`<button class="num" data-go="${i}">${i + 1}</button>`, `<b>${esc(s.title)}</b><br>${lines(s.text)}`, (s.criteria || []).map(chip).join(" ")]))}
 ${P.criteria?.length ? `<h2>Acceptance criteria</h2><p class="muted">The solution is accepted when every line below is true.</p>${rows(["ID", "Given", "When", "Then", "Must not", ...(P.internal ? ["Check"] : []), "Step"], P.criteria.map((c) => [`<b id="${esc(c.id)}">${esc(c.id)}</b>`, lines(c.given), lines(c.when), lines(c.then), lines(c.must_not || ""), ...(P.internal ? [esc(c.check || "")] : []), stepOf(c.id) >= 0 ? `<button class="num" data-go="${stepOf(c.id)}">${stepOf(c.id) + 1}</button>` : `<span class="muted">${esc(c.no_screen || "")}</span>`]))}` : ""}
 ${list("Not included", P.out_of_scope)}
@@ -82,7 +82,7 @@ function bar() {
     root.querySelectorAll(".dots button").forEach((b, i) => b.classList.toggle("on", i === at + 1));
     $("tip").hidden = true;
 }
-function paint(frame) { const doc = new DOMParser().parseFromString(frame.html, "text/html"); document.body.className = frame.body; document.documentElement.className = frame.root + ($("pink").checked ? " mock-pink" : ""); document.body.replaceChildren(...doc.body.childNodes); for (const [i, top] of frame.scroll) { const el = document.body.querySelector(`[data-mock-scroll="${i}"]`); if (el) { el.scrollTop = top; } } }
+function paint(frame) { const doc = new DOMParser().parseFromString(frame.html, "text/html"); clean(doc.body); document.body.className = frame.body; document.documentElement.className = frame.root + ($("pink").checked ? " mock-pink" : ""); document.body.replaceChildren(...doc.body.childNodes); for (const [i, top] of frame.scroll) { const el = document.body.querySelector(`[data-mock-scroll="${i}"]`); if (el) { el.scrollTop = top; } } }
 async function go(i, n = 0) {
     if (busy) { return; } busy = true; host.classList.add("busy"); at = i; sub = n; bar();
     try { if (at >= 0) { if (live) { try { await live.show(steps[at]); for (let k = 0; k < n; k++) { await perform(acts()[k]); } } catch (e) { live.log.push(`STEP ${at + 1} "${steps[at].title}": ${e.cause?.message || e.message}`); } } else { paint(FR[at][Math.min(n, FR[at].length - 1)]); } } }
@@ -114,12 +114,22 @@ document.addEventListener("click", (e) => { if (at < 0 || e.composedPath().inclu
     else if (!busy && e.isTrusted) { const act = acts()[sub], el = act?.click && locate(act.click); if (el?.contains(e.target)) { sub++; bar(); } } }, true);
 if (!live) { document.addEventListener("submit", (e) => e.preventDefault(), true); }
 
+// Recorded screens hold no script, no handler, no address and no condition from the view. Done when recording and again when showing.
+const DROP = "script, iframe, frame, link, style, meta, base, object, embed, animate, set, animateTransform, animateMotion";
+const RULES = /^(on.*|action|formaction|srcset|ping|background|target|data-tooltip.*|data-src|data-menu-xmlid|data-section|invisible|column_invisible|domain|context|options|groups|confirm|help|modifiers|decoration-.*|can_.*|t-.*)$/;
+function clean(top) {
+    top.querySelectorAll(DROP).forEach((el) => el.remove());
+    top.querySelectorAll("*").forEach((el) => { for (const { name, value } of [...el.attributes]) {
+        const n = name.toLowerCase(), input = el.matches("input, textarea, select");
+        if (RULES.test(n) || (/^(readonly|required)$/.test(n) && !input) || (/(^|:)href$/.test(n) && !value.startsWith("#"))) { el.removeAttribute(name); }
+        else if (n === "src" && !/^data:image\//.test(value)) { el.setAttribute(name, AV); } } });
+    return top; }
+
 // used by record.py
 window.MOCK_SHELL = { go, next, locate, missing: () => (steps[at]?.notes || []).filter((n) => !locate(n.at)).map((n) => n.at), state: () => ({ at, sub, busy, acts: acts().length }),
     capture() { const scroll = []; document.body.querySelectorAll("*").forEach((el) => { if (el.scrollTop) { el.setAttribute("data-mock-scroll", scroll.length); scroll.push([String(scroll.length), el.scrollTop]); } });
         document.body.querySelectorAll("input, textarea, select").forEach((el) => { if (el.type === "checkbox" || el.type === "radio") { el.toggleAttribute("checked", el.checked); } else if (el.tagName === "TEXTAREA") { el.textContent = el.value; } else if (el.tagName === "SELECT") { [...el.options].forEach((o) => o.toggleAttribute("selected", o.selected)); } else { el.setAttribute("value", el.value); } });
-        const copy = document.body.cloneNode(true); copy.querySelectorAll("script, iframe, link, style").forEach((el) => el.remove());
-        copy.querySelectorAll("*").forEach((el) => { for (const a of [...el.attributes]) { if (/^(on|href|action|data-tooltip|data-src|srcset)/.test(a.name) && !el.closest("svg")) { el.removeAttribute(a.name); } } });
+        const copy = clean(document.body.cloneNode(true));
         return { html: copy.innerHTML, body: document.body.className, root: document.documentElement.className.replace("mock-pink", "").trim(), scroll }; } };
 const AV = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#875a7b"/><circle cx="20" cy="15" r="7" fill="#fff"/><path d="M6 38c2-10 26-10 28 0" fill="#fff"/></svg>');
 const fix = (img) => { if (img.tagName === "IMG" && !/^(data|blob):/.test(img.getAttribute("src") || "data:")) { img.src = AV; } };
