@@ -3,7 +3,7 @@
 (() => {
 "use strict";
 const M = window.MOCK, X = window.MOCK_ODOO, S = X.session, V = X.major;
-const CURRENCIES = structuredClone(S.currencies || {});   // Odoo deletes it from the session once read
+const UID = S.uid, CURRENCIES = structuredClone(S.currencies || {});   // Odoo deletes both from the session once read
 const log = [];
 const note = (text) => { if (!log.includes(text)) { log.push(text); } };
 
@@ -21,10 +21,13 @@ function refId(model, value) {
     if (typeof value === "number") { return value; }
     if (Array.isArray(value)) { return value[0]; }
     if (typeof value === "object") { return value.id || insert(model, value).id; }
-    return (find(model, value) || insert(model, { [X.rec_names[model] || "name"]: value })).id;
+    return (find(model, value) || insert(model, { [X.rec_names[model] || "name"]: value, _named: true })).id;   // only named so far, "records" may still describe it
 }
 function insert(model, values, base = {}) {
-    const rec = { id: ++seq }, fields = fieldsOf(model);
+    const name = values._key || values[X.rec_names[model] || "name"] || values.name, fields = fieldsOf(model);
+    const named = !values._named && name && [...table(model).values()].find((r) => r._named && label(model, r) === name);   // mentioned before it was described: the same record
+    const rec = named || { id: ++seq };
+    delete rec._named;
     table(model).set(rec.id, rec);
     if (fields.currency_id) { rec.currency_id = X.currency_id; }
     if (fields.company_id) { rec.company_id = 1; }
@@ -41,7 +44,7 @@ function apply(model, rec, values) {
         if (f?.type === "many2one") {
             rec[name] = refId(f.relation, value);
         } else if (f && /2many$/.test(f.type)) {
-            let ids = [...(rec[name] || [])];
+            let ids = value?.length && !value.some(Array.isArray) ? [] : [...(rec[name] || [])];   // a plain list replaces what was there, Odoo's commands change it
             const back = f.type === "one2many" && f.relation_field ? { [f.relation_field]: rec.id } : {};
             for (const item of value || []) {
                 if (!Array.isArray(item)) { ids.push(typeof item === "object" ? insert(f.relation, item, back).id : refId(f.relation, item)); continue; }
@@ -90,8 +93,8 @@ function recompute(model, rec, up = true) {
 }
 function reset(patches = []) {
     DB = {}; seq = 100;
-    table("res.company").set(1, { id: 1, name: M.company || "Example Company" });
-    table("res.users").set(S.uid, { id: S.uid, name: M.user || "Demo User" });
+    table("res.company").set(1, { id: 1, name: M.company || "Example Company", _named: true });
+    table("res.users").set(UID, { id: UID, name: M.user || "Demo User", _named: true });
     for (const [id, c] of Object.entries(CURRENCIES)) { table("res.currency").set(+id, { id: +id, name: c.name || c.symbol, symbol: c.symbol, rounding: 0.01, inverse_rate: 1, rate: 1 }); }
     for (const [model, rows] of Object.entries(M.records || {})) { for (const row of rows) { insert(model, row); } }
     for (const { model, record, values } of patches) { const rec = find(model, record); if (rec) { apply(model, rec, evalAll(values, model, rec)); } else { note(`STEP DATA: no ${model} "${record}"`); } }
@@ -197,9 +200,9 @@ function press(model, method, ids, context = {}) {
         if (rule.set_parent && up) { apply(context.active_model, up, evalAll(rule.set_parent, model, rec, parent)); recompute(context.active_model, up); }
         for (const c of [].concat(rule.create || [])) { recompute(c.model, insert(c.model, evalAll(c.values, model, rec, parent))); }
         const close = rule.close ? { type: "ir.actions.act_window_close" } : undefined;
-        if (rule.open) { const a = X.actions[rule.open], target = rule.record && a ? find(a.res_model, evaluate(rule.record, model, rec, parent)) : null;
+        if (rule.open) { const a = X.actions[rule.open], target = rule.record && a ? find(a.res_model, rule.record) || find(a.res_model, evaluate(rule.record.replace(/^=/, ""), model, rec, parent)) : null;
             result = open(rule.open, { ...(target ? { res_id: target.id, views: a.views.filter((v) => v[1] === "form") } : {}), context: { active_id: id, active_ids: ids, active_model: model } }); }
-        else if (rule.notify) { result = notify(text(rule.notify, model, rec, parent), rule.notify_type || "success", close); }
+        else if (rule.notify) { result = notify(text(rule.notify, model, rec, parent), rule.notify_type || "success", close || (rule.set && !document.querySelector(".o_dialog, .modal") ? { type: "ir.actions.act_window_close" } : undefined)); }   // so that the form shows what changed
         else if (close) { result = close; }
     }
     return result;
@@ -324,7 +327,7 @@ define(navigator, "permissions", { query: async () => Object.assign(new EventTar
 window.Notification = class { static permission = "denied"; static requestPermission = async () => "denied"; };
 Object.assign(S, { name: M.user || "Demo User", username: "demo", partner_display_name: M.user || "Demo User", partner_id: 3, db: "mock", "web.base.url": "", home_action_id: false, expiration_date: false, warning: false, browser_cache_secret: false, is_admin: false, is_system: false, tour_enabled: false,
     user_companies: { current_company: 1, allowed_companies: { 1: { id: 1, name: M.company || "Example Company", sequence: 1, child_ids: [], parent_id: false, currency_id: X.currency_id } }, disallowed_ancestor_companies: {} } });
-S.user_context = { lang: "en_US", tz: "UTC", uid: S.uid, allowed_company_ids: [1] };
+S.user_context = { lang: "en_US", tz: "UTC", uid: UID, allowed_company_ids: [1] };
 window.odoo = { csrf_token: "", debug: "", __session_info__: S, reloadMenus: async () => X.menus, loadMenusPromise: Promise.resolve(X.menus) };
 addEventListener("unhandledrejection", (e) => e.reason?.data?.name === "odoo.exceptions.UserError" || note(`ERROR ${e.reason?.message || e.reason} ${e.reason?.cause?.message || ""}`.trim()));
 addEventListener("error", (e) => { if (e.message) { note(`ERROR ${e.message} ${e.error?.cause?.message || ""}`.trim()); } });

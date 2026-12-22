@@ -64,6 +64,8 @@ from. Helpers: `sum(rows, "field")`, `money(n)`, `today()`, `next()`, `records("
 
 A button rule: `error` (text with `${…}`), `set`, `set_parent`, `create` (`{"model", "values"}`), `open` (action key, with
 `record` for an existing one), `notify`, `close: true`. Method `save` with an `error` refuses a save.
+In `set` and in a step's `data`, a list of objects or names replaces the lines that were there. `record` is the name of a sample record (`"P00022"`) or an
+expression (`"r.name"`). After a `set` the form shows the new values by itself, also with a `notify`.
 
 Reply for the dashboard above the purchase list in 19.0 (another version: read `retrieve_dashboard` in `purchase`, the shape differs). Use figures that fit the records:
 

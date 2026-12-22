@@ -25,7 +25,9 @@ function click(el) { el.scrollIntoView({ block: "nearest" }); const o = { bubble
     el.dispatchEvent(new PointerEvent("pointerdown", o)); el.dispatchEvent(new MouseEvent("mousedown", o)); el.focus?.(); el.dispatchEvent(new PointerEvent("pointerup", o)); el.dispatchEvent(new MouseEvent("mouseup", o)); el.click(); }
 function type(input, value) { input.focus(); input.value = value; input.dispatchEvent(new InputEvent("input", { bubbles: true, data: value })); }
 async function perform(act) {   // one action of a step, in the live copy
-    const target = act.click || act.fill || act.pick, el = await until(() => locate(target));
+    const target = act.click || act.fill || act.pick, name = !act.click && target.startsWith("field:") && target.slice(6);
+    const edited = () => [...document.querySelectorAll(".o_field_widget")].find((w) => w.getAttribute("name") === name && w.querySelector("input, textarea, select"));
+    const el = name && await until(edited, 1500) || await until(() => locate(target));   // in a list the column header has the same name
     if (!el) { live.log.push(`STEP ACTION: nothing found for ${target}`); return false; }
     if (act.click) { click(kindTarget(target, el)); }
     else { const input = el.matches("input, textarea, select") ? el : el.querySelector("input, textarea, select");

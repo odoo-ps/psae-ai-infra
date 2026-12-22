@@ -27,6 +27,12 @@ import build
 CHROMES = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser')
 
 
+# Odoo.sh allows few threads: Chrome then runs out of them ("pthread_create: Resource temporarily unavailable") and its page never answers.
+# LEAN starts the fewest, PLAIN is what a second try uses. The pictures are the same.
+PLAIN = ['--disable-software-rasterizer', '--disable-3d-apis', '--disable-background-networking', '--disable-component-update', '--disable-extensions', '--disable-sync']
+LEAN = PLAIN + ['--no-zygote', '--in-process-gpu', '--disable-site-isolation-trials', '--renderer-process-limit=1']
+
+
 class Stuck(RuntimeError):
     """Chrome gives no answer or is gone: worth another try with a new one, unlike an error in the page."""
 
@@ -34,12 +40,14 @@ class Stuck(RuntimeError):
 class Chrome:
     patience = 180   # seconds for one answer
 
-    def __init__(self):
+    def __init__(self, flags=LEAN):
         """In its own sandbox where the machine allows that; Odoo.sh never does. A start that fails or gets stuck is tried again. On a busy
         server Chrome gets so little of the CPU that a good start can take a minute, so each try waits longer; together they fit in one Bash timeout."""
-        tries = [(['--no-sandbox'], 90), (['--no-sandbox'], 150), (['--no-sandbox'], 240)]
+        self.flags = flags
+        no_box = ['--no-sandbox']
+        tries = [(no_box + self.flags, 60), (no_box + (PLAIN if self.flags is LEAN else LEAN), 90), (no_box + LEAN, 150)]
         if not os.path.isdir('/home/odoo/src/user'):
-            tries.insert(0, ([], 30))
+            tries.insert(0, (PLAIN, 30))   # LEAN has no sandbox
         for number, (extra, patience) in enumerate(tries, 1):
             begin = time.time()
             try:
@@ -48,8 +56,8 @@ class Chrome:
                 said = self.said()
                 self.close()
                 print('Chrome did not start (%s) after %.0f s: %s. %s' % (
-                    'in its sandbox' if not extra else 'try %s of %s' % (number, len(tries)), time.time() - begin, build.one_line(error), said), flush=True)
-                time.sleep(1 if not extra else 2 * number)
+                    'in its sandbox' if '--no-sandbox' not in extra else 'try %s of %s' % (number, len(tries)), time.time() - begin, build.one_line(error), said), flush=True)
+                time.sleep(2 * number)
         sys.exit('CHROME DOES NOT START on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
                  'yourself. If it fails again, give the consultant the live copy and the lines above.')
 
@@ -163,6 +171,10 @@ class Chrome:
                 break
             except subprocess.TimeoutExpired:
                 continue
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)   # a helper that was stuck outlives Chrome itself
+        except ProcessLookupError:
+            pass
         for pipe in (self.to, self.back):
             os.close(pipe)
         for _ in range(20):   # its helper processes write for a moment longer
@@ -389,8 +401,8 @@ def main(folder, everything=False):
             chrome.shot(os.path.join(shots, '98-%s-first.jpg' % name))
         return single, first
 
-    for patience in (150, 300):   # both fit in one Bash timeout
-        chrome, begin = Chrome(), time.time()
+    for patience, flags in ((90, LEAN), (240, PLAIN)):   # both fit in one Bash timeout
+        chrome, begin = Chrome(flags), time.time()
         chrome.patience = patience
         try:
             single, first = work_with(chrome)
