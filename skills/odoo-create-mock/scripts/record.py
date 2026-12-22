@@ -27,7 +27,13 @@ import build
 CHROMES = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser')
 
 
+class Stuck(RuntimeError):
+    """Chrome gives no answer or is gone: worth another try with a new one, unlike an error in the page."""
+
+
 class Chrome:
+    patience = 180   # seconds for one answer
+
     def __init__(self):
         """In its own sandbox where the machine allows that; Odoo.sh never does. A start that fails or gets stuck is tried again. On a busy
         server Chrome gets so little of the CPU that a good start can take a minute, so each try waits longer; together they fit in one Bash timeout."""
@@ -87,12 +93,13 @@ class Chrome:
         self.send('Network.emulateNetworkConditions', offline=True, latency=0, downloadThroughput=0, uploadThroughput=0)
         self.send('Emulation.setDeviceMetricsOverride', width=1440, height=900, deviceScaleFactor=1, mobile=False)
 
-    def send(self, method, wait=180, **params):
+    def send(self, method, wait=None, **params):
         self.count += 1
         message = {'id': self.count, 'method': method, 'params': params, **({'sessionId': self.session} if self.session else {})}
         payload = json.dumps(message).encode() + b'\0'
         while payload:
             payload = payload[os.write(self.to, payload):]
+        wait = wait or self.patience
         end = time.time() + wait
         while time.time() < end:
             while b'\0' in self.buffer:
@@ -105,13 +112,13 @@ class Chrome:
             try:
                 chunk = os.read(self.back, 1 << 20)
                 if not chunk:
-                    raise RuntimeError('Chrome stopped')
+                    raise Stuck('Chrome stopped')
                 self.buffer += chunk
             except BlockingIOError:
                 if self.process.poll() is not None:   # a helper process can keep the pipe open after Chrome itself is gone
-                    raise RuntimeError('Chrome stopped')
+                    raise Stuck('Chrome stopped')
                 time.sleep(0.01)
-        raise RuntimeError('%s took more than %s s' % (method, wait))
+        raise Stuck('%s took more than %s s' % (method, wait))
 
     def run(self, code):
         result = self.send('Runtime.evaluate', expression='(async () => { %s })()' % code, awaitPromise=True, returnByValue=True)
@@ -122,11 +129,24 @@ class Chrome:
 
     def open(self, path):
         self.send('Page.navigate', url='file://' + os.path.abspath(path).replace('%', '%25').replace(' ', '%20').replace('#', '%23'))
-        for _ in range(300):
+        end = time.time() + self.patience
+        while time.time() < end:
             if self.run('return document.readyState === "complete" && !!window.MOCK_SHELL'):
                 return
             time.sleep(0.1)
-        raise RuntimeError('the page did not load')
+        raise Stuck('the page did not load in %s s' % self.patience)
+
+    def used(self):
+        """CPU seconds of Chrome and its helpers so far: little means that the server gave it none, or that it waits for something."""
+        total = 0
+        for path in glob.glob('/proc/[0-9]*/stat'):
+            try:
+                with open(path) as handle:
+                    fields = handle.read().rsplit(')', 1)[1].split()
+            except (OSError, IndexError):
+                continue
+            total += int(fields[11]) + int(fields[12]) if fields[2] == str(self.process.pid) else 0
+        return total / os.sysconf('SC_CLK_TCK')
 
     def shot(self, path):
         image = self.send('Page.captureScreenshot', format='jpeg', quality=70)['data']
@@ -257,14 +277,18 @@ def surroundings(mock, data, work):
                        datetime.date.today().isoformat(), *scripts)   # the date: Odoo colours what is late
 
 
-def play(chrome, live, steps, todo, shots, keep):
-    """Play the steps in `todo` in the live copy and hand each to `keep`. Returns the problems."""
+def play(chrome, live, steps, todo, shots, keep, problems):
+    """Play the steps in `todo` in the live copy and hand each to `keep`. Adds to `problems`."""
     chrome.open(live)
-    if not chrome.run('''let ok = false; MOCK_CLIENT.ready.then(() => { ok = true; });
-            for (let i = 0; i < 500 && !ok; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 20 && MOCK_CLIENT.log.some(l => l.startsWith("ERROR"))) { break; } }
-            return ok;'''):
-        sys.exit('Odoo did not start in the page:\n- ' + '\n- '.join(map(build.one_line, chrome.run('return MOCK_CLIENT.log'))))
-    problems = at_start = chrome.run('return MOCK_CLIENT.log.splice(0)')
+    end = time.time() + chrome.patience
+    while not chrome.run('return Promise.race([MOCK_CLIENT.ready.then(() => true), new Promise(r => setTimeout(r, 1000, false))])'):
+        log = chrome.run('return MOCK_CLIENT.log')
+        if any(line.startswith('ERROR') for line in log):
+            sys.exit('Odoo did not start in the page:\n- ' + '\n- '.join(map(build.one_line, log)))
+        if time.time() > end:
+            raise Stuck('Odoo did not start in the page in %s s' % chrome.patience)
+    at_start = chrome.run('return MOCK_CLIENT.log.splice(0)')
+    problems += at_start
     for count, index in enumerate(todo, 1):
         start, step = time.time(), steps[index]
         chrome.run('await MOCK_SHELL.go(%d); %s' % (index, SETTLE))
@@ -276,10 +300,9 @@ def play(chrome, live, steps, todo, shots, keep):
             taken.append(chrome.run('return MOCK_SHELL.capture()'))
             chrome.shot(os.path.join(shots, '%02d-%d.jpg' % (index + 1, sub)))
         found = ['step %s: nothing on the screen for the note at %s' % (index + 1, m) for m in sorted(missing)] + chrome.run('return MOCK_CLIENT.log.splice(0)')
-        problems = problems + found
+        problems += found
         keep(index, taken, not found and not at_start)
         print('step %s recorded in %.0f s (%s of %s)' % (index + 1, time.time() - start, count, len(todo)), flush=True)
-    return problems
 
 
 def main(folder, everything=False):
@@ -325,10 +348,12 @@ def main(folder, everything=False):
 
     save()
     print('%s of %s steps to play%s' % (len(todo), len(steps), ', the others did not change' if len(todo) < len(steps) else ''), flush=True)
-    problems, chrome = [], Chrome()
-    try:
-        if todo:
-            problems += play(chrome, live, steps, todo, shots, keep)
+    problems = []
+
+    def work_with(chrome):
+        left = [i for i in todo if not frames[i]]
+        if left:
+            play(chrome, live, steps, left, shots, keep, problems)
         page, full = build.page_data(mock, False), build.page_data(mock, True)
         same = fingerprint(around, frames)
         if (kept['css'] or [None])[0] != same:
@@ -362,8 +387,22 @@ def main(folder, everything=False):
                 problems.append('the %s copy stops at step %s' % (name, state['at'] + 1))
             chrome.run('await MOCK_SHELL.go(-1)')
             chrome.shot(os.path.join(shots, '98-%s-first.jpg' % name))
-    finally:
-        chrome.close()
+        return single, first
+
+    for patience in (150, 300):   # both fit in one Bash timeout
+        chrome, begin = Chrome(), time.time()
+        chrome.patience = patience
+        try:
+            single, first = work_with(chrome)
+            break
+        except Stuck as error:
+            print('Chrome got stuck: %s. It used %.1f s of CPU in %.0f s. %s' % (build.one_line(error), chrome.used(), time.time() - begin, chrome.said()), flush=True)
+        finally:
+            chrome.close()
+    else:
+        sys.exit('CHROME GETS STUCK on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
+                 'yourself. If it fails again, give the consultant the live copy and the lines above.')
+    problems = list(dict.fromkeys(problems))
     if kept['unseen']:   # also those of a run that was stopped
         print('LOOK AT the new screens: %s' % ' '.join(sheets(shots, kept['unseen'])))
         kept['unseen'] = []
@@ -385,5 +424,4 @@ if __name__ == '__main__':
     if len(args) != 1:
         sys.exit(__doc__)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit('STOPPED: run it again, it goes on where it was'))   # closes Chrome and removes its profile
-    os.nice(10)   # Chrome too: Odoo and everything else on this machine go first
     main(args[0], '--all' in sys.argv)
