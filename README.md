@@ -174,7 +174,7 @@ A simple mock can become a standard one later; only what is not answered yet is 
 |---|---|
 | `export.py` | Takes Odoo's web client, views and field definitions from this database, with the proposed fields added in a transaction that is always rolled back. No customer records are exported |
 | `build.py` | Checks `mock.json` and writes the live copy, where a small script in the page answers instead of a server, from invented records |
-| `record.py` | Plays every step in headless Chrome, reports problems, and saves the screens as the customer and developer copies |
+| `record.py` | Plays every step in headless Chrome, reports problems, and saves the screens as the customer and developer copies. Steps that did not change are reused, and a stopped run goes on where it was |
 
 So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what was agreed, it does not prove that the logic works.
 

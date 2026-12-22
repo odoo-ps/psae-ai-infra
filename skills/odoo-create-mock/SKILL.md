@@ -145,6 +145,12 @@ python3 .claude/skills/odoo-create-mock/scripts/record.py mocks/<slug>     # pla
 ```
 
 The export adds the proposed fields and views in a transaction that is always rolled back; the database is not changed.
+**Recording is the slow part on Odoo.sh, which has one CPU.** Give `record.py` a Bash `timeout` of 600000 and run nothing else beside it. It says
+which step it is at and keeps each finished step: if it is stopped, run the same command again and it goes on where it was. Steps that did not
+change are not played again, so make all changes of a round first, then export, build and record once. Changing one step plays that step;
+changing views, fields, records or rules plays them all; changing criteria, decisions, `technical` or `links` plays none. `--all` plays every
+step again, only for when a screen looks out of date.
+
 Export again only when `models`, `fields`, `views`, `menus`, `actions` or `modules` change. For the rest, build and record.
 
 Only on a development build. The proposed fields lock their tables for a moment, so others on the same build may wait; it refuses on
@@ -157,7 +163,8 @@ Fix every line under `PROBLEMS`; [`reference/mock_json.md`](reference/mock_json.
 
 ## 7. Look at every screenshot
 
-"No problems" means nothing broke, not that it looks right. Read every image in `mocks/<slug>/_work/shots/` and check:
+"No problems" means nothing broke, not that it looks right. Read every image that `record.py` names after
+`LOOK AT`, in `mocks/<slug>/_work/shots/` (the others did not change since you last looked), plus `98-developer-first.jpg` the first time, and check:
 the figures add up, no empty column or banner that real data would fill, the status bar moved, the note points at the right
 place, and the refusal says what the criterion says. Fix, rebuild, look again.
 

@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""Play every step of the live copy in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug>
+"""Play every step of the live copy in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug> [--all]
 
+Each finished step is kept in <folder>/_work/recorded.json. A step that did not change is not played again, and a run that was stopped goes on where
+it was. `--all` plays every step again.
 Both hold recorded screens and only the styles those screens use, none of Odoo's JavaScript. The customer copy is one file (a folder when it is too big);
 the developer copy is a folder whose small index.html holds the whole agreement as text.
 Screenshots land in <folder>/_work/shots. Chrome is driven over a pipe, so nothing has to be installed.
 """
 import base64
+import datetime
+import fcntl
 import glob
+import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -58,7 +64,7 @@ class Chrome:
         self.send('Network.emulateNetworkConditions', offline=True, latency=0, downloadThroughput=0, uploadThroughput=0)
         self.send('Emulation.setDeviceMetricsOverride', width=1440, height=900, deviceScaleFactor=1, mobile=False)
 
-    def send(self, method, wait=60, **params):
+    def send(self, method, wait=180, **params):
         self.count += 1
         message = {'id': self.count, 'method': method, 'params': params, **({'sessionId': self.session} if self.session else {})}
         payload = json.dumps(message).encode() + b'\0'
@@ -105,7 +111,11 @@ class Chrome:
     def close(self):
         self.process.terminate()
         self.process.wait(10)
-        shutil.rmtree(self.profile, ignore_errors=True)
+        for _ in range(20):   # its helper processes write for a moment longer
+            shutil.rmtree(self.profile, ignore_errors=True)
+            if not os.path.exists(self.profile):
+                break
+            time.sleep(0.1)
 
 
 PIECES = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|url\([^)"\']*\)|/\*.*?\*/|[{};]', re.S)
@@ -170,38 +180,107 @@ def styles_used(chrome, css, frames):
     return only_used(css, set(unused))
 
 
-def main(folder):
+# What the first page says, not what the screens show: a change here plays no step again
+NOT_ON_SCREENS = {'title', 'summary', 'solution', 'type', 'kind', 'approved', 'revision', 'revisions', 'criteria', 'not_applicable', 'out_of_scope', 'decisions',
+                  'technical', 'links', 'steps'}
+# Let animations end instead of guessing how long they take; one that never ends, such as a spinner, is not waited for
+SETTLE = '''await new Promise(r => setTimeout(r, 50));
+    await Promise.race([new Promise(r => setTimeout(r, 2000)), Promise.allSettled(document.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished))]);
+    await new Promise(r => setTimeout(r, 50));'''
+
+
+def fingerprint(*parts):
+    return hashlib.sha256('\0'.join(p if isinstance(p, str) else json.dumps(p, sort_keys=True) for p in parts).encode()).hexdigest()
+
+
+def surroundings(mock, data, work):
+    """Everything besides the step itself that its screens depend on. Odoo gives the proposed actions, views and menus a new number in every export: left out."""
+    data = {**data, 'views': {k: {n: v for n, v in view.items() if n != 'id'} for k, view in data['views'].items()},
+            'actions': {k: {**{n: v for n, v in a.items() if n not in ('id', 'app_id')}, 'views': [v[1] for v in a['views']]} for k, a in data['actions'].items()},
+            'menus': [{n: v for n, v in m.items() if n in ('name', 'xmlid')} for m in data['menus'].values()]}
+    scripts = [build.read(build.HERE, n) for n in ('expression.js', 'client.js', 'client_service.js', 'shell.js', 'shell.css', 'build.py', 'record.py')]
+    return fingerprint({k: v for k, v in mock.items() if k not in NOT_ON_SCREENS}, data, build.read(work, 'app.js'), build.read(work, 'app.css'),
+                       datetime.date.today().isoformat(), *scripts)   # the date: Odoo colours what is late
+
+
+def play(chrome, live, steps, todo, shots, keep):
+    """Play the steps in `todo` in the live copy and hand each to `keep`. Returns the problems."""
+    chrome.open(live)
+    if not chrome.run('''let ok = false; MOCK_CLIENT.ready.then(() => { ok = true; });
+            for (let i = 0; i < 500 && !ok; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 20 && MOCK_CLIENT.log.some(l => l.startsWith("ERROR"))) { break; } }
+            return ok;'''):
+        sys.exit('Odoo did not start in the page:\n- ' + '\n- '.join(map(build.one_line, chrome.run('return MOCK_CLIENT.log'))))
+    problems = at_start = chrome.run('return MOCK_CLIENT.log.splice(0)')
+    for count, index in enumerate(todo, 1):
+        start, step = time.time(), steps[index]
+        chrome.run('await MOCK_SHELL.go(%d); %s' % (index, SETTLE))
+        missing, taken = set(chrome.run('return MOCK_SHELL.missing()')), []
+        for sub in range(len(step.get('do', [])) + 1):
+            if sub:
+                chrome.run('await MOCK_SHELL.next(); ' + SETTLE)
+                missing &= set(chrome.run('return MOCK_SHELL.missing()'))
+            taken.append(chrome.run('return MOCK_SHELL.capture()'))
+            chrome.shot(os.path.join(shots, '%02d-%d.jpg' % (index + 1, sub)))
+        found = ['step %s: nothing on the screen for the note at %s' % (index + 1, m) for m in sorted(missing)] + chrome.run('return MOCK_CLIENT.log.splice(0)')
+        problems = problems + found
+        keep(index, taken, not found and not at_start)
+        print('step %s recorded in %.0f s (%s of %s)' % (index + 1, time.time() - start, count, len(todo)), flush=True)
+    return problems
+
+
+def main(folder, everything=False):
+    work = os.path.join(folder, '_work')
+    lock = open(os.path.join(work, 'record.lock'), 'w')   # held until this run ends, however it ends
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit('ALREADY RECORDING this mock: wait for that run, a second one only makes both slower')
     for old in build.outputs(folder)[1:]:   # the older copies to share: never left behind when this run stops
         shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
     mock = json.loads(build.read(folder, 'mock.json'))
     live, customer, developer = build.names(folder)
-    shots = os.path.join(folder, '_work', 'shots')
+    shots, memory = os.path.join(work, 'shots'), os.path.join(work, 'recorded.json')
     os.makedirs(shots, exist_ok=True)
-    for old in glob.glob(os.path.join(shots, '*.jpg')):
-        os.remove(old)
-    problems, frames, chrome = [], [], Chrome()
+    private, data = json.loads(build.read(work, 'private.json')), json.loads(build.read(work, 'data.json'))
+    steps, around = mock['steps'], surroundings(mock, data, work)
+    keys = [fingerprint(around, str(i), step) for i, step in enumerate(steps)]
+    pictures = [['%02d-%d.jpg' % (i + 1, sub) for sub in range(len(step.get('do', [])) + 1)] for i, step in enumerate(steps)]
     try:
-        chrome.open(live)
-        if not chrome.run('''let ok = false; MOCK_CLIENT.ready.then(() => { ok = true; });
-                for (let i = 0; i < 150 && !ok; i++) { await new Promise(r => setTimeout(r, 100)); if (i > 20 && MOCK_CLIENT.log.some(l => l.startsWith("ERROR"))) { break; } }
-                return ok;'''):
-            sys.exit('Odoo did not start in the page:\n- ' + '\n- '.join(map(build.one_line, chrome.run('return MOCK_CLIENT.log'))))
-        chrome.shot(os.path.join(shots, '00-first-page.jpg'))
-        for index, step in enumerate(mock['steps']):
-            chrome.run('await MOCK_SHELL.go(%d); await new Promise(r => setTimeout(r, 250));' % index)
-            missing, taken = set(chrome.run('return MOCK_SHELL.missing()')), []
-            for sub in range(len(step.get('do', [])) + 1):
-                if sub:
-                    chrome.run('await MOCK_SHELL.next(); await new Promise(r => setTimeout(r, 250));')
-                    missing &= set(chrome.run('return MOCK_SHELL.missing()'))
-                taken.append(chrome.run('return MOCK_SHELL.capture()'))
-                chrome.shot(os.path.join(shots, '%02d-%d.jpg' % (index + 1, sub)))
-            problems += ['step %s: nothing on the screen for the note at %s' % (index + 1, m) for m in sorted(missing)]
-            frames.append(taken)
-        problems += chrome.run('return MOCK_CLIENT.log')
+        kept = {} if everything else json.loads(build.read(memory))
+    except (OSError, ValueError):
+        kept = {}
+    known = kept.get('steps', {})
+    frames = [known.get(key) if all(os.path.exists(os.path.join(shots, p)) for p in names) else None for key, names in zip(keys, pictures)]
+    todo = [i for i, taken in enumerate(frames) if not taken]
+    for old in glob.glob(os.path.join(shots, '*.jpg')):
+        if os.path.basename(old) not in {p for i, names in enumerate(pictures) if i not in todo for p in names}:
+            os.remove(old)
+    kept = {'steps': {k: f for k, f in zip(keys, frames) if f}, 'css': kept.get('css'),
+            'unseen': [p for p in kept.get('unseen', []) if os.path.exists(os.path.join(shots, p))]}
+
+    def save():
+        build.write(memory + '.new', json.dumps(kept))
+        os.replace(memory + '.new', memory)   # never half a file when this run is stopped
+
+    def keep(index, taken, clean):
+        frames[index] = taken
+        kept['unseen'] = sorted({*kept['unseen'], *pictures[index]})
+        if clean:   # a step with a problem is played again next time
+            kept['steps'][keys[index]] = taken
+        save()
+
+    save()
+    print('%s of %s steps to play%s' % (len(todo), len(steps), ', the others did not change' if len(todo) < len(steps) else ''), flush=True)
+    problems, chrome = [], Chrome()
+    try:
+        if todo:
+            problems += play(chrome, live, steps, todo, shots, keep)
         page, full = build.page_data(mock, False), build.page_data(mock, True)
-        private, data = json.loads(build.read(folder, '_work', 'private.json')), json.loads(build.read(folder, '_work', 'data.json'))
-        css = styles_used(chrome, build.read(folder, '_work', 'app.css'), frames)
+        same = fingerprint(around, frames)
+        if (kept['css'] or [None])[0] != same:
+            kept['css'] = [same, styles_used(chrome, build.read(work, 'app.css'), frames)]
+            save()
+        css = kept['css'][1]
         found = build.leaks([page, full, frames, css], private) + build.leaks(build.visible(frames), private, written=True)
         if found:
             sys.exit('STOPPED: real names from this database are on the screens: ' + ', '.join(sorted(set(found))[:10]))
@@ -230,6 +309,10 @@ def main(folder):
             chrome.shot(os.path.join(shots, '98-%s-first.jpg' % name))
     finally:
         chrome.close()
+    if kept['unseen']:   # also those of a run that was stopped
+        print('LOOK AT the new screenshots: %s' % ' '.join(kept['unseen']))
+        kept['unseen'] = []
+        save()
     print('customer:  %s\ndeveloper: %s (first page %d KB) and %s.zip\n%s screens, screenshots in %s' % (
         single, os.path.join(developer, 'index.html'), first / 1000, developer, sum(map(len, frames)), shots))
     on_screen = {n for taken in frames for f in taken for n in re.findall(r'\b(?:data-)?name="(\w+)"', f['html'])}
@@ -243,6 +326,9 @@ def main(folder):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if a != '--all']
+    if len(args) != 1:
         sys.exit(__doc__)
-    main(sys.argv[1])
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit('STOPPED: run it again, it goes on where it was'))   # closes Chrome and removes its profile
+    os.nice(10)   # Chrome too: Odoo and everything else on this machine go first
+    main(args[0], '--all' in sys.argv)
