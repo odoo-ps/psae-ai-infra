@@ -74,6 +74,7 @@ skills/
 │       ├── export.py            ← runs in `odoo-bin shell`: web client, views and fields; always rolled back
 │       ├── build.py             ← checks mock.json, writes criteria.md and the live copy
 │       ├── record.py            ← plays every step in headless Chrome, writes the customer and developer copies
+│       ├── open_mock.py         ← continues an earlier mock from its developer zip or folder
 │       ├── read_comments.py     ← lists the comments in a file the customer sent back
 │       ├── find_internal.py     ← is psae-internal here, for this version?
 │       └── client.js, client_service.js, shell.js, shell.css, review.js  ← go into the page
@@ -152,7 +153,7 @@ Each skill is ≤500 lines (per Anthropic's [skill authoring guidance](https://c
 
 One skill, one source file (`mocks/<slug>/mock.json`), no specification document.
 
-**1. Choose the mock.** Start from a description, a text file, a module or an earlier mock.
+**1. Choose the mock.** Start from a description, a text file, a module or an earlier mock (its developer zip or link).
 
 | | Simple | Standard |
 |---|---|---|
@@ -179,9 +180,9 @@ So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what 
 | File | Goes to |
 |---|---|
 | `<slug> - customer.html` | The customer, as a file. No Odoo code, no technical notes. Above 5 MB: a folder and a zip |
-| `<slug> - developer/` and `.zip` | The ticket, as a private claude.ai link that the consultant shares, or as the zip. The small first page holds the whole agreement as text; the screens are split into one file per step |
+| `<slug> - developer/` and `.zip` | The ticket, and the copy to keep for later changes. As a private claude.ai link that the consultant shares, or as the zip. The small first page holds the whole agreement as text; the screens are split into one file per step |
 | `<slug> - live.html` | The consultant only. **Holds Odoo Enterprise code: never send or publish it** |
-| `criteria.md` | Git, with `mock.json` |
+| `criteria.md` | Whoever wants the checklist as plain text |
 
 The developer runs `/odoo-acceptance <link or path>`, which takes over the approved criteria. That skill is not part of this Corpus;
 the developer needs it installed.
@@ -194,6 +195,12 @@ the developer needs it installed.
 - **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
   changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
   Without a link, the list can be copied and pasted into the session.
+
+**6. Continue later, also someone else's mock.** Consultants have no git access and an Odoo.sh container is temporary, so the developer
+zip is the copy that lasts: download it from the Odoo.sh editor after every round and keep it with the ticket. To continue, upload it in
+the editor of a build with the same Odoo version and modules, start a new session, run `/odoo-create-mock "<slug> - developer.zip"` (or give the developer link) and say what to change. The criteria
+and decisions are inside, so nothing is asked twice. The same link can be updated only by someone who may edit that page; anyone else
+gets a new one. The customer file cannot be continued.
 
 **Limits.** Lists, kanban boards, forms and popups, in English, on Odoo 17.0 to 20.0. Not yet: pivot, graph, calendar, Gantt,
 dashboards, website, portal, POS and printed documents. The Review link needs a Claude session that can publish artifacts.
@@ -325,7 +332,7 @@ For a customer asking for a small custom addon (e.g. "let sales reps pick a lot 
 Per-step entry point:
 
 - **Step 1**: type `/odoo-create-mock` with a description, a text file or a module, and choose *Simple*.
-- **Step 2**: type `/odoo-create-mock mocks/<slug>` and choose *Standard*. Only the technical questions are asked.
+- **Step 2**: type `/odoo-create-mock "<slug> - developer.zip"` (or `mocks/<slug>` in the same session) and choose *Standard*. Only the technical questions are asked.
 - **Step 3**: put the developer link or zip in the ticket; the developer runs `/odoo-acceptance <link or path>`. Building the addon is a Major Change — it is the technical consultant's, not yours.
 - **Step 4**: type `/odoo-spreadsheet-report`. The skill asks for the report shape and validates the JSON imports cleanly.
 

@@ -1,8 +1,8 @@
 ---
 name: odoo-create-mock
 description: Turn a requirement (a description, a text file, a module or an earlier mock) into approved acceptance criteria and an interactive mock made of real Odoo screens. Simple mocks show a customer the flow with business questions only; standard mocks add the technical decisions and open a development ticket. Replaces the written specification.
-when_to_use: Use when a consultant wants to show, scope or specify new Odoo work, says "mock", "prototype", "spec" or "specification", or wants to turn a simple mock into a standard one. Not for building the module, and not for a small change to an existing one (functional-edits).
-argument-hint: <description, text file, module folder or mocks/<slug>>
+when_to_use: Use when a consultant wants to show, scope or specify new Odoo work, says "mock", "prototype", "spec" or "specification", wants to turn a simple mock into a standard one, or hands over a mock made in another session. Not for building the module, and not for a small change to an existing one (functional-edits).
+argument-hint: <description, text file, module folder, or an earlier mock (developer zip, link or mocks/<slug>)>
 allowed-tools: Read, Edit, Write, Bash, Grep, Glob, AskUserQuestion, TodoWrite
 ---
 
@@ -18,15 +18,33 @@ format in [`reference/mock_json.md`](reference/mock_json.md), complete example i
 | Result | For |
 |---|---|
 | `<slug> - customer.html` | The customer, always as a file. They comment in it and send it back. Recorded screens to click through, no Odoo code, no technical notes. Above 5 MB it becomes a folder and a zip, one file per step |
-| `<slug> - developer/` and `.zip` | The development ticket. The same screens with the technical part. `index.html` is a few KB and holds the whole agreement as text, so a developer's Claude reads that and not the screens |
+| `<slug> - developer/` and `.zip` | The development ticket, **and the copy to keep**: a later session continues from this zip. The same screens with the technical part. `index.html` is a few KB and holds the whole agreement as text, so a developer's Claude reads that and not the screens |
 | `<slug> - live.html` | The consultant, to try things freely. **Contains Odoo Enterprise code: never send it outside Odoo, never publish it** |
-| `criteria.md` | The same checklist as a plain file for git |
+| `criteria.md` | The same checklist as a plain text file |
 
 ## 1. Read the input
 
-A description, a text file, a module folder or `mocks/<slug>`. No input: ask for it in one plain sentence.
+A description, a text file, a module folder, or an earlier mock. No input: ask for it in one plain sentence.
 For a module, read the manifest, models and views, and say in two sentences what it does today.
-For an existing mock, read its `mock.json` and keep its answers: never ask them again.
+
+**Continue an earlier mock**, also one that someone else made in another session. Everything is in its `mock.json`: criteria, decisions,
+views, records and steps. Get that file into `mocks/<slug>/`:
+
+- **Developer zip or folder:** the consultant uploads it in the Odoo.sh editor. No path given: look for it with
+  `find /home/odoo/src/user -name "* - developer*.zip" -not -path "*/node_modules/*"`, and ask if there are several. Then `python3 .claude/skills/odoo-create-mock/scripts/open_mock.py "<path>"`. `DIFFERENT` means another version
+  is already here: show both revisions, ask which one to continue, never choose yourself.
+- **Developer link:** read `files/mock.json` from the artifact with the artifact file-reading tool, save it as a file and run the same
+  script on it. If this session cannot open the link, ask for the zip.
+- **A customer file** cannot be continued, it holds only screens and comments: ask for the zip, and read the comments as in section 9.
+
+Then:
+
+1. Say in two or three sentences what the mock shows, its revision and what is still open. Keep its answers: never ask them again.
+2. Check that this database fits: the same Odoo version, the apps in `modules` (section 5), and the project's own modules. Without
+   those modules the screens look different: say so before building.
+3. Ask what should change, if it wasn't said. Handle it with the table in section 9, then sections 6 to 8.
+4. If `links.developer` is set and this session can edit that page, update the same address. If not, say that the consultant gets a new
+   link, and that the ticket needs it.
 
 ## 2. Ask which mock
 
@@ -124,8 +142,9 @@ place, and the refusal says what the criterion says. Fix, rebuild, look again.
 **Developer link.** If this session has a tool that publishes artifacts from files, ask once: *Publish the developer page*
 (recommended) / *Files only*. Publish every file of `<slug> - developer/` at the same paths, private to the consultant at first, then
 allow Review with `declare_capabilities`: `{"comments": {"customAnchors": true}}` (once; later versions keep it). The consultant
-shares it with colleagues with the Share button on the page; you cannot do that. Save the address in `mock.json` as
-`"links": {"developer": …}` and publish later revisions to the same address, so the link in the ticket stays right. No such tool, or
+shares it with colleagues with the Share button on the page; you cannot do that. **Always** save the address in `mock.json` as
+`"links": {"developer": …}`, then build and record once more so the zip knows its page too. Publish later revisions to the same
+address, so the link in the ticket stays right. No such tool, or
 it fails: give the files.
 
 Never publish the live copy. Don't publish the customer copy either: customers may not be able to open a link, and its comments belong
@@ -139,8 +158,9 @@ in the file.
   the approved criteria and builds until each one passes.
 - **Simple:** offer to turn it into a standard mock once the customer agrees. A developer can start from a simple one, but
   the technical questions are then still open.
-- Offer to commit `mock.json` and `criteria.md`. The rest is ignored by git (rebuilt from `mock.json`), and an Odoo.sh container
-  is temporary: so tell the consultant to download the files now.
+- **Always end with the zip.** Consultants have no git access and an Odoo.sh container is temporary, so the zip is the only copy that
+  lasts. Give its path and say: download it now from the Odoo.sh editor (find it in the file list there) and keep it with the ticket; whoever changes this mock later gives that zip to
+  `/odoo-create-mock`. Repeat this after every round of changes, because an older zip brings back the older mock. Don't bring up git.
 
 ## 9. Fine-tune from the page
 
