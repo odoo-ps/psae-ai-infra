@@ -29,15 +29,35 @@ CHROMES = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browse
 
 class Chrome:
     def __init__(self):
-        """In its own sandbox where the machine allows that; some containers do not."""
-        try:
-            self.start([], 30)
-        except (RuntimeError, OSError):
-            self.close()
-            print('Chrome cannot use its own sandbox on this machine, running without it')
-            self.start(['--no-sandbox'])
+        """In its own sandbox where the machine allows that; Odoo.sh never does. A start that fails or gets stuck is tried again. On a busy
+        server Chrome gets so little of the CPU that a good start can take a minute, so each try waits longer; together they fit in one Bash timeout."""
+        tries = [(['--no-sandbox'], 90), (['--no-sandbox'], 150), (['--no-sandbox'], 240)]
+        if not os.path.isdir('/home/odoo/src/user'):
+            tries.insert(0, ([], 30))
+        for number, (extra, patience) in enumerate(tries, 1):
+            begin = time.time()
+            try:
+                return self.start(extra, patience)
+            except (RuntimeError, OSError) as error:
+                said = self.said()
+                self.close()
+                print('Chrome did not start (%s) after %.0f s: %s. %s' % (
+                    'in its sandbox' if not extra else 'try %s of %s' % (number, len(tries)), time.time() - begin, build.one_line(error), said), flush=True)
+                time.sleep(1 if not extra else 2 * number)
+        sys.exit('CHROME DOES NOT START on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
+                 'yourself. If it fails again, give the consultant the live copy and the lines above.')
 
-    def start(self, extra, patience=180):
+    def said(self):
+        """The end of what Chrome itself wrote, and how it ended."""
+        try:
+            with open(os.path.join(self.profile, 'said.txt'), errors='replace') as handle:
+                lines = [line for line in handle.read().splitlines() if line.strip()]
+        except OSError:
+            lines = []
+        code = self.process.poll()
+        return '%s. Chrome wrote: %s' % ('still running' if code is None else 'ended with code %s' % code, build.one_line(' / '.join(lines[-4:])) or 'nothing')
+
+    def start(self, extra, patience):
         binary = next((p for p in map(shutil.which, CHROMES) if p), None)
         if not binary:
             sys.exit('Chrome is not installed here: the copies to share cannot be recorded. The live copy still works.')
@@ -49,17 +69,20 @@ class Chrome:
             a, b = os.dup(to_read), os.dup(to_write)
             os.dup2(a, 3)
             os.dup2(b, 4)
+        self.buffer, self.count, self.session = b'', 0, None
+        says = open(os.path.join(self.profile, 'said.txt'), 'w')
         self.process = subprocess.Popen(
             [binary, '--headless=new', '--remote-debugging-pipe', '--no-first-run', '--disable-gpu', '--hide-scrollbars', '--host-resolver-rules=MAP * ~NOTFOUND',
              '--disable-dev-shm-usage', '--window-size=1440,900', '--user-data-dir=' + self.profile, *extra, 'about:blank'],
-            preexec_fn=wire, start_new_session=True, close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            preexec_fn=wire, start_new_session=True, close_fds=False, stdout=subprocess.DEVNULL, stderr=says)
+        says.close()
         os.close(to_read)
         os.close(to_write)
         os.set_blocking(self.back, False)
-        self.buffer, self.count, self.session = b'', 0, None
         target = self.send('Target.createTarget', wait=patience, url='about:blank')['targetId']
-        self.session = self.send('Target.attachToTarget', targetId=target, flatten=True)['sessionId']
-        self.send('Page.enable')
+        self.session = self.send('Target.attachToTarget', wait=patience, targetId=target, flatten=True)['sessionId']
+        self.send('Page.enable', wait=patience)
+        self.send('Runtime.evaluate', wait=patience, expression='1')   # the page itself answers, not only the browser
         self.send('Network.enable')
         self.send('Network.emulateNetworkConditions', offline=True, latency=0, downloadThroughput=0, uploadThroughput=0)
         self.send('Emulation.setDeviceMetricsOverride', width=1440, height=900, deviceScaleFactor=1, mobile=False)

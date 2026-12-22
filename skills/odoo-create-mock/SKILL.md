@@ -180,6 +180,9 @@ change are not played again, so make all changes of a round first, then export, 
 changing views, fields, records or rules plays them all; changing criteria, decisions, `technical` or `links` plays none. `--all` plays every
 step again, only for when a screen looks out of date.
 
+`Chrome did not start` can happen on a busy Odoo.sh server: `record.py` tries again by itself. `CHROME DOES NOT START`: run it once more after a few minutes, never test,
+clean or kill Chrome yourself. Still not: hand over the live copy and `criteria.md`, say that the copies to share are missing, and show the consultant the lines it printed.
+
 Ignore the load average on Odoo.sh: it counts the whole server, also the builds of others, and is often 40 or more while this build does nothing.
 Don't wait, stop or warn because of it. `ps` shows what runs on this build.
 
