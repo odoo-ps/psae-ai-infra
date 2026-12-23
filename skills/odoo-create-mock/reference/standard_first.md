@@ -8,6 +8,31 @@ criteria: every part of the request goes on something Odoo already has, and only
    `/home/odoo/src/enterprise`, **in all apps and not only the one the request names**, also in apps that are not installed.
 3. Read its form view and its models, and start from its real screens. Put the app in `modules`.
 4. What is left over is new. Prefer, in this order: a setting, a field on an existing document, a new model.
+5. Decide how each new part is made. That depends on the department:
+
+| | QS | MMC |
+|---|---|---|
+| May use of Studio | Everything: fields, views, models, reports, approval rules, automation rules | **Only approval rules, and automation rules with Odoo's ready-made actions** (update, create or duplicate a record, activity, email …) |
+| Order of preference | A setting, then Studio, then a module | A setting, then an approval or automation rule, then a module |
+| A new field, view, model or report | In Studio. A module only for what Studio can't do, with the reason in `technical.why_module` | Always in a module. Never propose Studio for it, also not as an alternative |
+| Don't spend time on | Module design for a part that Studio covers | What Studio could do beyond the two kinds of rules |
+
+**MMC and Execute Code:** no automation rule with *Execute Code*, also not as one of the actions in a combined rule. What needs it goes in a module. *Update Record* with *Compute* is allowed.
+
+**What an automation rule can run differs per version** (it is called *Execute Code* in all of them). `build.py` refuses an action that the version does not have:
+
+| Version | Actions |
+|---|---|
+| All, 17.0 to 20.0 | Update Record, Create Record, Execute Code, Send Webhook Notification, Create Activity, Add Followers, Remove Followers, Send SMS |
+| 17.0 to 19.0 | Send Email (20.0: Send Message) |
+| From 18.0 | Send WhatsApp |
+| From 19.0 | Duplicate Record, AI, New Journal Entry |
+| From 20.0 | Log Note, Request Signature |
+
+Some need their app, such as WhatsApp, AI or Sign.
+
+Nothing left for a module: `kind` is `no module`. Then `technical` needs only `standard`, `studio` and what is still open, and no criterion has the check `auto`, because there is no
+code to test. The questions to the consultant stay the same: they are about the business, not about how it is built.
 
 | The request is about | Look at first | Don't invent |
 |---|---|---|

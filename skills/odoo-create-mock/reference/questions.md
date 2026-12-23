@@ -85,5 +85,5 @@ push, offer to ask the customer or the developer, and record `{"area", "open": "
 
 If the consultant wants to stop early, list the areas left, say what each one risks, and record them as `open`.
 
-`check` of each criterion, which you fill in yourself: `auto` (rules, amounts, access: a test covers it), `flow` (done in the browser), `manual`
+`check` of each criterion, which you fill in yourself: `auto` (rules, amounts, access: a test covers it; not when `kind` is `no module`), `flow` (done in the browser), `manual`
 (someone looks: layout, wording, a print).

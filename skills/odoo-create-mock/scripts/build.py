@@ -21,6 +21,14 @@ ASSETS = os.path.join(HERE, '..', 'assets')
 CSP = ("default-src 'none'; script-src SCRIPTS 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; "
        "font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")   # Odoo compiles its own templates: unsafe-eval, only in the page that record.py plays
 RECORDED_CSP = CSP.replace(" 'unsafe-eval'", '')
+# what each department may make in Studio
+STUDIO = {'QS': ('approval', 'automation', 'field', 'view', 'model', 'report'), 'MMC': ('approval', 'automation')}
+# what an automation rule can run: the first and the last version that has it, by its name in Odoo. "Execute Code" has this name in all of them
+ACTIONS = {
+    'Update Record': (17, 20), 'Create Record': (17, 20), 'Duplicate Record': (19, 20), 'Execute Code': (17, 20), 'Send Webhook Notification': (17, 20),
+    'Create Activity': (17, 20), 'Send Email': (17, 19), 'Send Message': (20, 20), 'Log Note': (20, 20), 'Add Followers': (17, 20), 'Remove Followers': (17, 20), 'Send SMS': (17, 20),
+    'Send WhatsApp': (18, 20), 'AI': (19, 20), 'New Journal Entry': (19, 20), 'Request Signature': (20, 20)}
+COMBINED = ('execute existing actions', 'multi actions')   # up to 18, from 19
 AREAS = ('reuse', 'rule', 'triggers', 'data', 'screens', 'access', 'undo', 'company', 'volume', 'existing', 'connections', 'unchanged')
 GUIDE = ('case', 'ending', 'who', 'about', 'why')   # of a step: only in the panel beside the screen, never on it
 TOO_BIG = 5e6   # bytes: a customer copy above this becomes a folder, one file per step
@@ -122,12 +130,48 @@ def view_errors(number, arch):
     return errors
 
 
+def department_errors(mock):
+    """What the department may use, and what a solution without a module does not need."""
+    may, technical, module = STUDIO.get(mock.get('department')), mock.get('technical') or {}, mock.get('kind') != 'no module'
+    if not may:
+        return ['"department" is QS or MMC: ask "Pick Your Department" (SKILL.md section 0)']
+    errors = []
+    for number, part in enumerate(technical.get('studio', []), 1):
+        if not isinstance(part, dict) or not part.get('what') or part.get('type') not in STUDIO['QS']:
+            errors.append('technical.studio %s: needs "what", and "type": %s' % (number, ', '.join(may)))
+        elif part['type'] not in may:
+            errors.append('technical.studio %s: MMC may use only approval rules and automation rules of Studio, not a %s. Put it in a module' % (number, part['type']))
+        elif part['type'] == 'automation':
+            actions = part.get('actions')
+            if not isinstance(actions, list) or not actions:
+                errors.append('technical.studio %s: "actions" is the list of what this automation rule runs, such as ["Update Record"]' % number)
+                continue
+            major, versions = int(str(mock['version']).split('.')[0]), {k.lower(): v for k, v in ACTIONS.items()}
+            for action in map(str, actions):
+                name = re.sub(r'\s*\(.*', '', action).strip().lower()   # "Update Record (Compute)"
+                first, last = versions.get(name, (major, major))   # not in the list: an app may add its own
+                if name in COMBINED:
+                    errors.append('technical.studio %s: name the actions that "%s" runs, not the combination' % (number, one_line(action)))
+                elif mock['department'] == 'MMC' and re.search(r'\bcode\b|python', action, re.I):
+                    errors.append('technical.studio %s: MMC may not use Execute Code in an automation rule. Put it in a module' % number)
+                elif not first <= major <= last:
+                    errors.append('technical.studio %s: Odoo %s has no action "%s" for automation rules' % (number, mock['version'], one_line(action)))
+    if module and mock['department'] == 'QS' and not technical.get('why_module'):
+        errors.append('QS may use all of Studio: say in technical.why_module what Studio cannot do here, or make it "kind": "no module"')
+    if not module:
+        errors += ['technical.%s: "kind" is "no module", so nothing goes in code. Move it to technical.studio' % k for k in ('fields', 'models', 'logic') if technical.get(k)]
+        if mock['department'] == 'MMC' and (mock.get('fields') or mock.get('models')):
+            errors.append('MMC adds fields and models in a module, not in Studio: "kind" cannot be "no module"')
+    return errors
+
+
 def check(mock):
     errors = ['"%s" is missing' % k for k in ('title', 'summary', 'version', 'apps', 'actions', 'steps', 'criteria') if not mock.get(k)]
     if errors:
         return errors
     if not mock.get('technical'):
         errors.append('the "technical" part is missing')
+    errors += department_errors(mock)
     decisions = mock.get('decisions', [])
     missing = [a for a in AREAS if a not in {d.get('area') for d in decisions}]
     if missing:
@@ -145,8 +189,9 @@ def check(mock):
         errors += ['%s: "%s" is missing' % (criterion['id'], k) for k in ('given', 'when', 'then') if not criterion.get(k)]
         if criterion['id'] not in shown and not criterion.get('no_screen'):
             errors.append('%s is not shown by any step; add it to one, or say why in "no_screen"' % criterion['id'])
-        if criterion.get('check') not in ('auto', 'flow', 'manual'):
-            errors.append('%s: "check" is auto, flow or manual' % criterion['id'])
+        checks = ('flow', 'manual') if mock.get('kind') == 'no module' else ('auto', 'flow', 'manual')
+        if criterion.get('check') not in checks:
+            errors.append('%s: "check" is %s' % (criterion['id'], ' or '.join(checks)))
     if not mock.get('approved'):
         errors.append('"approved" is empty: the consultant has not approved the criteria yet')
     review = mock.get('design_review')
@@ -193,6 +238,7 @@ def criteria_md(mock):
         return str(value or '').replace('|', '\\|').replace('\n', '<br>')
     steps = {c: i for i, s in enumerate(mock['steps'], 1) for c in s.get('criteria', [])}
     out = ['# Acceptance — %s (Odoo %s, %s)' % (mock['title'], mock['version'], mock.get('kind', 'customer module')),
+           'Department: %s, %s' % (mock['department'], 'may use all of Studio' if mock['department'] == 'QS' else 'may use only approval rules and automation rules of Studio, without Execute Code'),
            'Requirement: %s' % mock['summary'], 'Expected solution: %s' % mock.get('solution', 'see the mock'),
            'Out of scope: %s' % ('; '.join(mock.get('out_of_scope', [])) or 'nothing noted'),
            'Revision: %s (approved: %s)' % (mock.get('revision', 1), mock.get('approved') or 'no'), '', '## Checklist',

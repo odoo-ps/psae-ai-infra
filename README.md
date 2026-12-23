@@ -157,7 +157,8 @@ Each skill is ≤500 lines (per Anthropic's [skill authoring guidance](https://c
 
 One skill, one source file (`mocks/<slug>/mock.json`), no specification document.
 
-**1. Answer the questions.** Start from a description, a text file, a module or an earlier mock (its developer zip or link).
+**1. Pick your department, and answer the questions.** The first question is always the department, because it decides what may be proposed: **QS** may use all of Studio, so a
+module is only for what Studio can't do; **MMC** may use only Studio's approval rules and automation rules without *Execute Code*, so new fields, screens and models go in a module. The build refuses a mock that breaks this. Start from a description, a text file, a module or an earlier mock (its developer zip or link).
 
 It looks first at what exists: standard Odoo, the project's own custom modules, then `psae-internal` if this branch has it. The questions go in depth, over twelve fixed areas, in words a
 consultant can answer without a developer. Claude works out the technical part from the code, and the build refuses a mock with an area left out. One mock serves both sides: the

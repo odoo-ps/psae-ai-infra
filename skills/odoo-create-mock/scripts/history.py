@@ -19,7 +19,7 @@ import build
 MOST, LONGEST = 60, 500
 # in this order, the most important first: what does not fit in one entry is cut at the end
 NAMES = {
-    'title': 'Title', 'summary': 'Summary', 'solution': 'Solution', 'type': 'Type', 'version': 'Odoo version', 'kind': 'Kind', 'revision': 'Revision', 'approved': 'Approved',
+    'title': 'Title', 'summary': 'Summary', 'solution': 'Solution', 'type': 'Type', 'version': 'Odoo version', 'kind': 'Kind', 'department': 'Department', 'revision': 'Revision', 'approved': 'Approved',
     'criteria': 'Acceptance criterion', 'out_of_scope': 'Out of scope', 'not_applicable': 'Not applicable', 'decisions': 'Decision', 'technical': 'Technical', 'models': 'New model',
     'fields': 'Field', 'views': 'View', 'buttons': 'Button', 'menus': 'Menu', 'steps': 'Step', 'records': 'Sample data', 'revisions': 'Revision note'}
 KEYS = {'criteria': ('id',), 'decisions': ('area', 'question', 'skip'), 'fields': ('model', 'name'), 'models': ('model',), 'views': ('inherit', 'model', 'type'), 'buttons': ('model', 'method'),

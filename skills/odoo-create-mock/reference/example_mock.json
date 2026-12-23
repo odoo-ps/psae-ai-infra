@@ -2,6 +2,7 @@
   "title": "Credit limit on quotations",
   "summary": "Stop quotations that push a customer over its credit limit, unless a sales manager approves them.",
   "solution": "Check the limit when the quotation is confirmed; a salesperson can ask for approval, a sales manager can grant it.",
+  "department": "MMC",
   "kind": "customer module",
   "version": "19.0",
   "approved": "2026-01-15",

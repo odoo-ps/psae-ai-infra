@@ -7,14 +7,15 @@ A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sal
 | Key | Content |
 |---|---|
 | `title`, `summary`, `solution` | Name, the need in one sentence, the expected solution in one sentence |
-| `version`, `kind` | `"19.0"`; `customer module` or `POC` |
+| `department` | `QS` or `MMC`, as picked at the start. Never in the customer copy |
+| `version`, `kind` | `"19.0"`; `customer module`, `POC`, or `no module` when settings and Studio cover everything |
 | `approved`, `revision`, `revisions` | Date the consultant approved, number, list of changes |
 | `criteria` | `id` (AC-001), `given`, `when`, `then`, `must_not`, `check` (`auto`, `flow`, `manual`); `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it |
 | `decisions` | The interview, never in the customer copy: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Every area of [`questions.md`](questions.md) at least once |
 | `design_review` | `{"date", "verdict", "findings": [{"finding", "outcome"}]}`: what the reviewer of [`design_reviewer.md`](design_reviewer.md) said and what you did with it. `verdict`: `good`, `changed`, or `not possible: <reason>`. Never in the customer copy |
 | `links` | Address of the published developer page |
 | `not_applicable`, `out_of_scope` | Lists of short sentences |
-| `technical` | Never in the customer copy. Lists: `standard`, `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
+| `technical` | Never in the customer copy. Lists: `standard`, `studio` (`{"type", "what"}`, type: `approval`, `automation`, and for QS also `field`, `view`, `model`, `report`; an `automation` also has `actions`, a list of what it runs by its name in Odoo, such as `["Update Record", "Create Activity"]`; never `Execute Code` for MMC, and of a combined action every action in it), `why_module` (QS with a module: what Studio can't do), `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
 
 ## What the solution adds
 

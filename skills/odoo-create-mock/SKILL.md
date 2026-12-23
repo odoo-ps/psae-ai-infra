@@ -26,6 +26,18 @@ format in [`reference/mock_json.md`](reference/mock_json.md), complete example i
 | `<slug> - developer page.html` | Only for publishing: the developer copy as one file, for a session whose publishing tool takes one file. Never hand it over |
 | `criteria.md` | The same checklist as a plain text file |
 
+## 0. Pick Your Department
+
+**The very first thing, each time this skill is called**, before you read, search or say anything else: one `AskUserQuestion` with the header `Department`, the question
+"Pick Your Department", and exactly these options:
+
+- **QS**: may use all of Studio.
+- **MMC**: from Studio, only approval rules and automation rules, without Execute Code.
+
+Save the answer in `mock.json` as `department`. It decides which solutions you may propose ([`reference/standard_first.md`](reference/standard_first.md)) and what is checked, so never guess it
+from the request. Not asked again for a review or an answer that comes in while you work. An earlier mock that names the other department: say so, check its solution against the
+new one, and settle what no longer fits with the consultant.
+
 ## 1. Read the input
 
 A description, a text file, a module folder, or an earlier mock. No input: ask for it in one plain sentence.
@@ -125,6 +137,7 @@ No custom modules found does not mean that everything is new.
 conversation. Tell it to follow `.claude/skills/odoo-create-mock/reference/design_reviewer.md`, and give it only:
 
 - the request, word for word;
+- the department, with what it may use of Studio;
 - the Odoo version, the source folders (`/home/odoo/src/odoo`, `/home/odoo/src/enterprise`) and the project folder;
 - the proposed solution: for each part, what is standard and what is new, with the `instead_of` of each new model.
 
@@ -276,6 +289,7 @@ in the file.
 - The consultant's own copy is the developer one too: the link, or `index.html` in the unpacked zip.
 - Ticket: the developer link, or the zip, with this line: `/odoo-acceptance <link or path>`. The `odoo-acceptance` skill takes over
   the approved criteria and builds until each one passes.
+- **`kind` is `no module`:** there is nothing to develop. Say who sets it up: the consultant, from `technical.studio` and `technical.standard`, and that the criteria are the list to check it with.
 - **Always end with the zip.** Consultants have no git access and an Odoo.sh container is temporary, so the zip and the developer link are the only copies that
   last. Give its path and say: download it now from the Odoo.sh editor (find it in the file list there) and keep it with the ticket; whoever changes this mock later gives that zip to
   `/odoo-create-mock`. Repeat this after every round of changes, because an older zip brings back the older mock. Don't bring up git.
