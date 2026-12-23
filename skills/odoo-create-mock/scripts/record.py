@@ -344,6 +344,11 @@ def fingerprint(*parts):
     return hashlib.sha256('\0'.join(p if isinstance(p, str) else json.dumps(p, sort_keys=True) for p in parts).encode()).hexdigest()
 
 
+def without_guide(step):
+    """The step without the words of the panel beside the screen: changing those plays nothing again."""
+    return {**{k: v for k, v in step.items() if k not in build.GUIDE}, 'do': [{k: v for k, v in act.items() if k != 'say'} for act in step.get('do', [])]}
+
+
 def surroundings(mock, data, work):
     """Everything besides the step itself that its screens depend on. Odoo gives the proposed actions, views and menus a new number in every export: left out."""
     ours = {(f['model'], f['name']) for f in mock.get('fields', [])}
@@ -461,7 +466,7 @@ def main(folder, everything=False):
     os.makedirs(shots, exist_ok=True)
     private, data = json.loads(build.read(work, 'private.json')), json.loads(build.read(work, 'data.json'))
     steps, around = mock['steps'], surroundings(mock, data, work)
-    keys = [fingerprint(around, str(i), step) for i, step in enumerate(steps)]
+    keys = [fingerprint(around, str(i), without_guide(step)) for i, step in enumerate(steps)]
     pictures = [['%02d-%d.jpg' % (i + 1, sub) for sub in range(len(step.get('do', [])) + 1)] for i, step in enumerate(steps)]
     try:
         kept = {} if everything else json.loads(build.read(memory))

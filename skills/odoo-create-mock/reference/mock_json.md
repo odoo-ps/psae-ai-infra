@@ -44,6 +44,18 @@ A step: `title`, `text`, `criteria`, `action`, and one of `record` (name), `new:
 `{"click": at}`, `{"fill": at, "value": …}`, `{"pick": at, "value": …}` (choice lists).
 `notes`: `{"at", "text", "technical"}`, at most 2 or 3 a step.
 
+**The guide**, a panel beside the screen, tells a reader who was not in the meeting what is going on. It shows `text`, the `do` list with each `then`, and:
+
+| Key of a step | Content |
+|---|---|
+| `case` | One to three words. Steps that follow one example share it and stand next to each other: `"Over the limit"`. The bar groups its dots by it; at most seven |
+| `ending` | Only for steps that are alternatives, not a sequence: `"Approved"`, `"Refused"`. The panel links them |
+| `who` | The role that acts, as the customer names it: `"Buyer"`, `"CFO"`. From the criteria; not agreed there: ask, don't guess |
+| `about` | The document and what matters of it: `"P00032 · 12,000 AED"`. Without it: the `record` |
+| `why` | The rule behind the result, in one or two sentences, with the sum when there is one. Shown when the step is done, so it may give the result away |
+
+An entry of `do` takes `say`: what to do, with the words on the screen (`"Press Confirm Order"`). Don't repeat `text` in `why`, and don't tell the result in `text`.
+
 `at` is `field:<name>`, `button:<method>`, `tab:<label>`, `record:<text in the row or card>`, `text:<label>` or a CSS selector.
 
 ## How it behaves

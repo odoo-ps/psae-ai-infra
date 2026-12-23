@@ -50,6 +50,9 @@ const steps = P.steps, byId = Object.fromEntries((P.criteria || []).map((c) => [
 const stepOf = (id) => steps.findIndex((s) => (s.criteria || []).includes(id));
 const chip = (id) => byId[id] ? `<button class="chip" data-ac="${esc(id)}" title="${esc(byId[id].then)}">${esc(id)}</button>` : "";
 const dev = P.technical;
+const named = steps.some((s) => s.case), cases = [];   // steps that belong together: one dot each, under one name. A mock from before the cases has none
+steps.forEach((s, i) => { const last = cases.at(-1), name = named ? s.case || s.title : ""; if (last?.name === name) { last.steps.push(i); } else { cases.push({ name, steps: [i] }); } });
+
 const rows = (head, body) => body.length ? `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
 const list = (title, items) => items?.length ? `<h3>${title}</h3><ul>${items.map((i) => `<li>${lines(i)}</li>`).join("")}</ul>` : "";
 root.innerHTML = `<style>${P.css}</style>
@@ -64,16 +67,17 @@ ${list("Not included", P.out_of_scope)}
 ${P.decisions?.length ? `<h2>Decisions</h2>${rows(["Area", "Question", "Answer"], P.decisions.map((d) => [esc(d.area), lines(d.question || d.open || ""), d.open ? "<b>Open: settle before building</b>" : d.skip ? `<span class="muted">Not applicable: ${esc(d.skip)}</span>` : lines(d.answer)]))}` : ""}
 ${dev ? `<h2>For the developer</h2>${list("What exists already", dev.standard)}${dev.fields?.length ? "<h3>Fields</h3>" + rows(["Model", "Proposed name", "Label", "Type", "Notes"], dev.fields.map((f) => [f.model, `<code>${esc(f.name)}</code>`, esc(f.label), esc(f.type + (f.relation ? ` → ${f.relation}` : "")), lines(f.note || f.help)].map((c, i) => i ? c : `<code>${esc(c)}</code>`))) : ""}${list("New models", dev.models)}${list("Access rights", dev.access)}${list("Logic", dev.logic)}${list("Undo paths", dev.undo)}${list("Existing data", dev.data)}${list("Open questions", dev.questions)}` : ""}
 </section></main>
+<aside id="guide" aria-live="polite" hidden></aside>
 <div id="layer"></div><div id="hot"></div><div id="tip" hidden></div>
 <nav><div class="ctl"><button id="prev">Previous</button><button id="next" class="main">Next</button></div>
-<div class="step"><b id="title"></b><span id="text"></span></div><div class="dots">${["", ...steps].map((_, i) => `<button data-go="${i - 1}" title="${i ? esc(steps[i - 1].title) : "First page"}"></button>`).join("")}</div>
-<label><input type="checkbox" id="notes" checked> Notes</label><label><input type="checkbox" id="pink" checked> Additions</label></nav>`;
+<div class="dots"><span class="case"><button data-go="-1" title="First page"></button>${named ? `<i data-go="-1">Start</i>` : ""}</span>${cases.map((c) => `<span class="case">${c.steps.map((i) => `<button data-go="${i}" title="${esc(steps[i].title)}"></button>`).join("")}${c.name ? `<i data-go="${c.steps[0]}">${esc(c.name)}</i>` : ""}</span>`).join("")}</div>
+<label><input type="checkbox" id="guiding" checked> Guide</label><label><input type="checkbox" id="notes" checked> Notes</label><label><input type="checkbox" id="pink" checked> Additions</label></nav>`;
 const $ = (id) => root.getElementById(id);
 const pink = (kind, end, css) => P.additions?.[kind]?.length ? P.additions[kind].map((s) => `html.mock-pink ${s}${end}`).join(",") + `{${css}}` : "";
 // claude.ai puts the page inside a page of its own: the Odoo styles are then in the body, where the first change of step would delete them
 document.head.append(...document.body.querySelectorAll(":scope > style, :scope > link[rel=stylesheet]"));
 const page = document.createElement("style"); page.id = "mock-page-style";
-page.textContent = `html{height:100%!important;overflow:hidden!important}body{height:calc(100vh - 64px)!important;max-height:calc(100vh - 64px)!important;overflow:hidden!important;transform:translateZ(0)}.modal-dialog{max-height:calc(100vh - 96px)}` +
+page.textContent = `@media(min-width:1000px){html[data-mock-guide] body{width:calc(100vw - 320px)!important;margin-left:320px!important}}@media(max-width:999px){html[data-mock-guide] body{height:calc(66vh - 64px)!important;max-height:calc(66vh - 64px)!important}}html[data-mock-guide] .o_notification_manager{top:auto!important;bottom:12px!important}html[data-mock-guide] .o_list_table{table-layout:auto!important;width:100%!important;min-width:0!important}html[data-mock-guide] .o_list_table th{width:auto!important;min-width:0!important;max-width:none!important}html[data-mock-guide] .o_form_renderer:has(>.o-aside){flex-direction:column!important;height:auto!important}html[data-mock-guide] .o_form_renderer>.o_form_sheet_bg{flex:none!important;width:100%!important;max-width:none!important;overflow:visible!important}html[data-mock-guide] .o_form_renderer>.o-aside{width:100%!important;max-width:none!important;height:260px!important;flex:none!important}html{height:100%!important;overflow:hidden!important}body{height:calc(100vh - 64px)!important;max-height:calc(100vh - 64px)!important;overflow:hidden!important;transform:translateZ(0)}.modal-dialog{max-height:calc(100vh - 96px)}` +
     pink("single", "", "outline:2px solid #e0218a!important;outline-offset:1px;border-radius:2px") +
     pink("columns", "", "outline:2px solid #e0218a!important;outline-offset:-3px;border-radius:4px") + pink("tables", " th", "outline:none!important") +   // inside the cell: a table cuts off what sticks out
     pink("tables", "", "position:relative") + pink("tables", "::after", 'content:"";position:absolute;inset:0;border:2px solid #e0218a;border-radius:2px;pointer-events:none;z-index:5');
@@ -81,18 +85,42 @@ document.head.append(page); document.documentElement.classList.add("mock-pink");
 
 let at = -1, sub = 0, busy = false;
 const acts = () => steps[at]?.do || [];
+// the panel beside the screen: who you are, what is going on, what to do, what came of it and why
+const doing = (a) => { const at = a.click || a.fill || a.pick, name = at.slice(at.indexOf(":") + 1);
+    return a.say || (a.fill ? `Type "${a.value}"` : a.pick ? `Choose "${a.value}"` : at.startsWith("tab:") ? `Open the ${name} tab` : /^(record|text):/.test(at) ? `Click "${name}"` : "Click the highlighted spot"); };
+function guide() {
+    const s = steps[at], on = !!s && $("guiding").checked, box = $("guide"); box.hidden = !on; document.documentElement.toggleAttribute("data-mock-guide", on); host.classList.toggle("guided", on);
+    if (!on) { return; }
+    const nr = cases.findIndex((c) => c.steps.includes(at)), group = cases[nr], before = steps[at - 1], after = steps[at + 1], done = sub >= acts().length;
+    const others = s.ending ? group.steps.filter((i) => i !== at && steps[i].ending) : [];
+    const todo = acts().map((a, i) => `<li class="${i < sub ? "done" : i === sub ? "now" : ""}"><b>${esc(doing(a))}</b>${i < sub && a.then ? `<p>${lines(a.then)}</p>` : ""}</li>`).join("");
+    box.innerHTML = `<div class="where">${named ? `Case ${nr + 1} of ${cases.length}: ${esc(group.name)}` : ""}${group.steps.length > 1 ? `<span>Step ${group.steps.indexOf(at) + 1} of ${group.steps.length}</span>` : ""}</div>
+<h2>${esc(s.title)}</h2>
+${s.who ? `<div class="who${before?.who && before.who !== s.who ? " new" : ""}">You are: <b>${esc(s.who)}</b></div>` : ""}
+${s.about ? `<div class="about"><b>${esc(s.about)}</b>${s.again === undefined ? "" : `<span>${s.again ? "Same as before" : "New example"}</span>`}</div>` : ""}
+<p>${lines(s.text)}</p>
+${todo ? `<h3>What to do</h3><ol>${todo}</ol>` : `<p class="muted">Nothing to click here. Read the screen, then press Next.</p>`}
+${s.why && done ? `<div class="why"><h3>Why</h3><p>${lines(s.why)}</p></div>` : ""}
+${others.map((i) => `<button class="other" data-go="${i}">See the other ending: ${esc(steps[i].ending)}</button>`).join("")}
+${done && after && !others.includes(at + 1) ? `<div class="after">Next: ${esc(after.title)}</div>` : ""}`;
+    if (at !== guide.at) { box.scrollTop = 0; guide.at = at; } else { box.querySelector("li.now, .why")?.scrollIntoView({ block: "nearest" }); }
+}
 function bar() {
     const s = steps[at], act = acts()[sub];
     $("cover").hidden = at >= 0;
-    $("title").textContent = s ? `${at + 1}. ${s.title}` : P.title; $("text").textContent = s ? (act?.say || (sub && acts()[sub - 1]?.then) || s.text) : "";
+    guide();
     $("prev").hidden = at < 0; $("next").textContent = at < 0 ? "Get started" : "Next"; $("next").disabled = at === steps.length - 1 && !act;
-    root.querySelectorAll(".dots button").forEach((b, i) => b.classList.toggle("on", i === at + 1));
+    root.querySelectorAll(".dots button").forEach((b, i) => b.classList.toggle("on", i === at + 1)); root.querySelectorAll(".case").forEach((c) => c.classList.toggle("now", !!c.querySelector(".on")));
     $("tip").hidden = true;
 }
 function paint(frame) { const doc = new DOMParser().parseFromString(frame.html, "text/html"); clean(doc.body); document.body.className = frame.body; document.documentElement.className = frame.root + ($("pink").checked ? " mock-pink" : ""); document.body.replaceChildren(...doc.body.childNodes); for (const [i, top] of frame.scroll) { const el = document.body.querySelector(`[data-mock-scroll="${i}"]`); if (el) { el.scrollTop = top; } } }
+function past(frame) {   // a message that was already there before this click would be gone by now in Odoo
+    const said = (top) => [...top.querySelectorAll(".o_notification")], old = frame ? said(new DOMParser().parseFromString(frame.html, "text/html")).map((n) => n.textContent.trim()) : [];
+    said(document).forEach((n) => { if (old.includes(n.textContent.trim())) { n.remove(); } });
+}
 async function go(i, n = 0) {
     if (busy) { return; } busy = true; host.classList.add("busy"); at = i; sub = n; bar();
-    try { if (at >= 0) { if (live) { try { await live.show(steps[at]); for (let k = 0; k < n; k++) { await perform(acts()[k]); } } catch (e) { live.log.push(`STEP ${at + 1} "${steps[at].title}": ${e.cause?.message || e.message}`); } } else { paint(FR[at][Math.min(n, FR[at].length - 1)]); } } }
+    try { if (at >= 0) { if (live) { try { await live.show(steps[at]); for (let k = 0; k < n; k++) { await perform(acts()[k]); } } catch (e) { live.log.push(`STEP ${at + 1} "${steps[at].title}": ${e.cause?.message || e.message}`); } } else { paint(FR[at][Math.min(n, FR[at].length - 1)]); past(FR[at][n - 1]); } } }
     finally { busy = false; host.classList.remove("busy"); draw(); window.MOCK_REVIEW?.painted(); }
 }
 async function next() {
@@ -102,7 +130,7 @@ async function next() {
 }
 const prev = () => sub ? go(at, sub - 1) : go(at - 1);
 root.addEventListener("click", (e) => { const b = e.target.closest("[data-go], [data-ac]"); if (b?.dataset.go !== undefined) { go(+b.dataset.go); } else if (b?.dataset.ac) { root.getElementById(b.dataset.ac)?.scrollIntoView({ behavior: "smooth", block: "center" }); } });
-$("next").onclick = next; $("prev").onclick = prev; $("notes").onchange = draw; $("pink").onchange = (e) => document.documentElement.classList.toggle("mock-pink", e.target.checked);
+$("next").onclick = next; $("prev").onclick = prev; $("notes").onchange = draw; $("guiding").onchange = () => { guide(); draw(); }; $("pink").onchange = (e) => document.documentElement.classList.toggle("mock-pink", e.target.checked);
 
 // notes and the "click here" spot follow the screen
 function draw() {

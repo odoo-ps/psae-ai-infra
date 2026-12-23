@@ -157,7 +157,9 @@ questions or in the file, outside the parts the mock needs to run.
 - Show the refusals, not only the happy path. A refusal shows its figures.
 - **Records are invented.** Never copy a name, amount or address from the database, also not from the input if it holds
   real customer data.
-- `text`, `then` and `notes` are read by the customer: short, business words.
+- `text`, `then`, `who`, `why`, `say` and `notes` are read by the customer: short, business words.
+- **The mock explains itself.** Group the steps with `case`, and give every step `who` and `why` and every action `say` (reference/mock_json.md, "The guide").
+  They come from the approved criteria, so they are not a new round of questions; they may not add a rule that nobody agreed to.
 
 **Before the first export, check once that everything agreed can be seen.** Read the request again sentence by sentence, then the `decisions` and each part of every
 `then` and `must_not`, and name for each the step and the field, button or message that shows it:
@@ -220,7 +222,7 @@ The export adds the proposed fields and views in a transaction that is always ro
 which step it is at and keeps each finished step: if it is stopped, also by itself after 570 seconds, run the same command again and it goes on where it was. Never put a `sleep`
 or a pipe such as `tail` around it: that takes from its time, and hides what it says. Steps that did not
 change are not played again, so make all changes of a round first, then export, build and record once. Changing one step plays that step;
-changing a view or the label of a proposed field plays the steps that show it; changing records, rules or anything else of a field plays them all; changing criteria, decisions, `technical` or `links` plays none. `--all` plays every
+changing a view or the label of a proposed field plays the steps that show it; changing records, rules or anything else of a field plays them all; changing criteria, decisions, `technical`, `links` or the words of the guide (`case`, `ending`, `who`, `about`, `why`, `say`) plays none. `--all` plays every
 step again, only for when a screen looks out of date.
 
 `Chrome did not start` or `Chrome got stuck` can happen when Odoo.sh refuses Chrome more threads: `record.py` tries again by itself. `CHROME DOES NOT START` or `CHROME GETS STUCK`: run it once more after a few minutes, never test,
@@ -331,7 +333,7 @@ When a review arrives, read that thread and do everything in it in one go:
 
 | Change | Where in `mock.json` |
 |---|---|
-| Rename a new field, button or step | `label` or the view, **and** the same words in criteria, steps, notes and `technical` |
+| Rename a new field, button or step | `label` or the view, **and** the same words in criteria, steps (also `say` and `why`), notes and `technical` |
 | Rename a standard field, column, button or tab | `views`: inherit, `position="attributes"`, `string` |
 | Move | `views`: `position="move"`. For a new field, change where its own view adds it |
 | Hide, read-only, required | `invisible`, `column_invisible`, `readonly` or `required` in the view |

@@ -22,6 +22,7 @@ CSP = ("default-src 'none'; script-src SCRIPTS 'unsafe-eval'; style-src 'unsafe-
        "font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")   # Odoo compiles its own templates: unsafe-eval, only in the page that record.py plays
 RECORDED_CSP = CSP.replace(" 'unsafe-eval'", '')
 AREAS = ('reuse', 'rule', 'triggers', 'data', 'screens', 'access', 'undo', 'company', 'volume', 'existing', 'connections', 'unchanged')
+GUIDE = ('case', 'ending', 'who', 'about', 'why')   # of a step: only in the panel beside the screen, never on it
 TOO_BIG = 5e6   # bytes: a customer copy above this becomes a folder, one file per step
 SEARCH = 'Interactive mock of an Odoo solution: a first page with the workflow and the acceptance criteria, then recorded Odoo screens to click through.'
 
@@ -179,6 +180,12 @@ def check_first(mock):
     written = json.dumps([mock.get('records', {}), mock.get('buttons', [])], ensure_ascii=False)
     hints += ['step %s: no record "%s" in "records"' % (n, s['record']) for n, s in enumerate(mock['steps'], 1)
               if isinstance(s.get('record'), str) and json.dumps(s['record'], ensure_ascii=False) not in written]
+    for number, step in enumerate(mock['steps'], 1):
+        missing = [k for k in ('case', 'who', 'why') if not step.get(k)]
+        hints += ['step %s: no %s, so the panel beside the screen cannot say it' % (number, ', '.join(missing))] if missing else []
+    order = [s.get('case') for s in mock['steps']]
+    hints += ['case "%s": its steps are not next to each other, so it shows up more than once' % c for c in dict.fromkeys(filter(None, order))
+              if len(order) - order[::-1].index(c) - order.index(c) != order.count(c)]
     if 'purchase.menu_purchase_root' in mock['apps'] and 'purchase.order.retrieve_dashboard' not in mock.get('answers', {}):
         hints.append('the purchase list asks for its dashboard: put purchase.order.retrieve_dashboard in "answers" (reference/mock_json.md), if a step opens that list')
     return hints
@@ -229,7 +236,12 @@ def page_data(mock, internal):
         criteria = [{k: v for k, v in c.items() if k in ('id', 'given', 'when', 'then', 'must_not', 'no_screen')} for c in criteria]
     ids = {c['id'] for c in criteria}
     steps = [{'title': s['title'], 'text': s['text'], 'criteria': [c for c in s.get('criteria', []) if c in ids], 'do': s.get('do', []),
-              'notes': [{'at': n['at'], 'text': n['text']} for n in s.get('notes', []) if keep(n)]} for s in mock['steps']]
+              'notes': [{'at': n['at'], 'text': n['text']} for n in s.get('notes', []) if keep(n)], **{k: s[k] for k in GUIDE if s.get(k)}} for s in mock['steps']]
+    for step, source, before in zip(steps, mock['steps'], [{}] + mock['steps']):
+        if isinstance(source.get('record'), str):
+            step.setdefault('about', source['record'])
+            if before.get('record'):   # the reader is told whether this is still the same document
+                step['again'] = (source['action'], source['record']) == (before['action'], before['record'])
     if internal:
         for step, source in zip(steps, mock['steps']):
             step.update({k: source[k] for k in ('action', 'record', 'new', 'view', 'data', 'context') if k in source})
@@ -300,6 +312,7 @@ def agreement(mock, one_file=False):
     out = [criteria_md(mock).split('\n## Revisions')[0], '\n## Steps shown in the mock']
     for number, step in enumerate(mock['steps'], 1):
         out.append('%s. %s: %s [%s]' % (number, step['title'], step['text'], ', '.join(step.get('criteria', []))))
+        out += ['   - %s: %s' % (k, step[k]) for k in ('case', 'ending', 'who', 'why') if step.get(k)]
         out += ['   - %s' % ' '.join(str(a[k]) for k in ('click', 'fill', 'pick', 'value', 'then') if a.get(k)) for a in step.get('do', [])]
         out += ['   - note at %s: %s' % (n['at'], n['text']) for n in step.get('notes', [])]
     out += ['\n## Revisions'] + ['- %s' % r for r in mock.get('revisions', [])]

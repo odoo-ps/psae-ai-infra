@@ -179,6 +179,10 @@ A simple mock can become a standard one later; only what is not answered yet is 
 So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what was agreed, it does not prove that the logic works.
 The technique is explained in [How the screens are made](#how-the-screens-are-made-and-why-there-is-a-stand-in-script).
 
+**The guide.** A panel beside every screen says who you are, what is going on, what to click, what came of it and why. The bar groups the steps into
+cases, and alternative endings (approved, refused) link to each other. Claude writes this from the approved criteria. To make room, the chatter stands below the form and
+messages appear at the bottom right; untick **Guide** in the bar to see the screen in full width.
+
 **4. Hand over.**
 
 | File | Goes to |
@@ -256,7 +260,7 @@ So a small script inside the page gives those answers. It is not a second server
    expressions in `compute`. `expression.js`, a small interpreter, reads them, so a mock cannot bring code of its own. What needs no server, such as hiding a field or
    switching a tab, is done by Odoo's web client as always.
 4. **Open the right screen.** `client_service.js` is a small Odoo service that gives us the web client's own action service, so `shell.js` can open each step the way
-   a menu click would. `shell.js` also draws the bar with Next, the notes and the outlines around what is new.
+   a menu click would. `shell.js` also draws the bar with Next, the guide panel, the notes and the outlines around what is new.
 5. **Record it.** That page holds Odoo Enterprise code, so it is never handed over: it stays in `_work` and is removed with it. `record.py` plays every step in Chrome and keeps the HTML as drawn, with only the
    styles it uses. Those saved screens are the customer and developer copies: Next moves from one to the next, and nothing in them runs Odoo.
 
