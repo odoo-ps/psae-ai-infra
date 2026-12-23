@@ -186,7 +186,8 @@ function groups(model, k) {
 const fault = (message) => { throw { mock: message }; };
 const notify = (message, type = "info", next) => ({ type: "ir.actions.client", tag: "display_notification", params: { message, type, sticky: false, ...(next ? { next } : {}) } });
 const outside = () => notify("This is not part of the mock.", "warning");
-const open = (key, extra = {}) => { const a = X.actions[key]; if (!a) { note(`ACTION "${key}" is not in mock.json`); return outside(); } return { ...structuredClone(a), ...extra, context: { ...a.context, ...extra.context } }; };
+const opened = new Set();   // the actions this step used, for record.py
+const open = (key, extra = {}) => { const a = X.actions[key]; opened.add(key); if (!a) { note(`ACTION "${key}" is not in mock.json`); return outside(); } return { ...structuredClone(a), ...extra, context: { ...a.context, ...extra.context } }; };
 const ruleFor = (model, method, rec, parent) => (M.buttons || []).find((b) => b.model === model && b.method === method && (!b.when || evaluate(b.when, model, rec, parent)));
 function press(model, method, ids, context = {}) {
     if (!(M.buttons || []).some((b) => b.model === model && b.method === method)) { note(`BUTTON ${model}.${method} has no rule in mock.json`); return outside(); }
@@ -336,9 +337,9 @@ reset();
 // ---------------------------------------------------------------- driven by the page shell (shell.js)
 let services; const ready = new Promise((resolve) => { window.MOCK_READY = (s) => { services = s; resolve(); }; });
 const idle = async () => { let quiet = 0; for (let i = 0; i < 400 && quiet < 4; i++) { await new Promise((r) => setTimeout(r, 25)); quiet = pending ? 0 : quiet + 1; } };
-window.MOCK_CLIENT = { log, ready, idle,
+window.MOCK_CLIENT = { log, ready, idle, opened: () => [...opened],
     async show(step) {
-        await ready; reset(step.data);
+        await ready; reset(step.data); opened.clear();
         document.querySelectorAll(".o_notification_close").forEach((b) => b.click());
         services.dialog?.closeAll?.();
         const a = X.actions[step.action], options = { clearBreadcrumbs: true };

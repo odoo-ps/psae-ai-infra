@@ -407,6 +407,36 @@ def in_mocks(folder):
         sys.exit('REFUSED: a mock lies in mocks/<slug>, nothing was changed')
 
 
+def without_words(fields):
+    """The proposed fields without what is only read: a change there needs nothing from Odoo."""
+    return [{**{k: v for k, v in f.items() if k not in ('label', 'help')}, 'selection': [option[0] for option in f.get('selection') or []]} for f in fields or []]
+
+
+def up_to_date(mock, data):
+    """Put new labels, help and choices of proposed fields in the export ourselves. Anything else that changed since then has to come from Odoo: returns what."""
+    before = data.get('made_from')
+    if not before:
+        return ['an older version of the skill made it']
+    now = {**{k: mock.get(k) for k in before if k != 'records'}, 'records': sorted(mock.get('records', {}))}
+    changed = [k for k in before if k != 'fields' and now[k] != before[k]] + ['fields'] * (without_words(now['fields']) != without_words(before['fields']))
+    if changed:
+        return changed
+    for old, new in zip(before['fields'] or [], now['fields'] or []):
+        if old == new:
+            continue
+        known = data['fields'].get(new['model'], {}).get(new['name'])
+        if not known or any('string="%s"' % markup.escape(old['label']) in view['arch'] for view in data['views'].values()):   # also written in a view
+            return ['fields']
+        known['string'] = new['label']
+        known.update({'help': new['help']} if new.get('help') else {})
+        if not new.get('help'):
+            known.pop('help', None)
+        if new.get('selection'):
+            known['selection'] = new['selection']
+    data['made_from'] = now
+    return []
+
+
 def main(folder, only_check):
     in_mocks(folder)
     if not only_check:   # never leave an older copy behind that could be sent by mistake
@@ -431,6 +461,11 @@ def main(folder, only_check):
     if not os.path.exists(os.path.join(work, 'data.json')):
         sys.exit('Nothing exported yet: run export.py in the Odoo shell first and look for MOCK-OK')
     data, private = json.loads(read(work, 'data.json')), json.loads(read(work, 'private.json'))
+    changed = up_to_date(mock, data)
+    if changed:
+        sys.exit('EXPORT FIRST: run export.py in the Odoo shell, then this again. Changed since the last export: %s' % ', '.join(changed))
+    write(os.path.join(work, 'data.json'), json.dumps(data))   # with the new labels, for record.py
+    del data['made_from']
     if not isinstance(private, dict):
         sys.exit('This export is from an older version of the skill: run export.py again')
     if int(str(mock['version']).split('.')[0]) != data['major']:

@@ -3,6 +3,7 @@
 # Reads mock.json, adds the proposed fields and views INSIDE A TRANSACTION THAT IS ALWAYS ROLLED BACK,
 # and writes the real client code, styles and views to $MOCK_DIR/_work. Nothing is saved in the database.
 import base64
+import hashlib
 import json
 import mimetypes
 import os
@@ -190,10 +191,26 @@ def export_menus(env, menus, mock):
     return keep
 
 
+def digest(content):
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
 def export_assets(env):
     AssetsBundle.get_attachments = lambda self, *a, **k: []
     AssetsBundle.save_attachment = lambda self, extension, content: [content]
     qweb = env['ir.qweb']
+    # the same modules with the same files as last time: keep what was made then
+    parts = [(qweb._get_asset_bundle('web.assets_web', css=False), 'js'), (qweb._get_asset_bundle('web.assets_web', js=False), 'css')]
+    made = [MAJOR, sorted(env.registry._init_modules), *(bundle.get_checksum(kind) for bundle, kind in parts)]
+    try:
+        kept = []
+        for name in ('assets.json', 'app.js', 'app.css'):
+            with open(os.path.join(WORK, name), encoding='utf-8', newline='') as handle:
+                kept.append(handle.read())
+        if json.loads(kept[0]) == [made, *map(digest, kept[1:])]:
+            return kept[1], kept[2], made
+    except (OSError, ValueError):
+        pass
     js = qweb._get_asset_bundle('web.assets_web', css=False).js()
     if MAJOR == 17 and 'web_editor' in env.registry._init_modules:   # its text editor is loaded on demand
         js += ';\n' + qweb._get_asset_bundle('web_editor.backend_assets_wysiwyg', css=False).js()
@@ -217,7 +234,7 @@ def export_assets(env):
         return 'url("data:%s;base64,%s")' % (mime, base64.b64encode(raw).decode())
 
     css = re.sub(r'@import[^;]+;', '', css)
-    return js, re.sub(r'url\(((?:"[^"]*"|\'[^\']*\'|[^)"\']*))\)', inline, css)
+    return js, re.sub(r'url\(((?:"[^"]*"|\'[^\']*\'|[^)"\']*))\)', inline, css), made
 
 
 def is_standard(module):
@@ -305,7 +322,7 @@ def main(env):
     try:
         env = env(user=env.ref('base.user_admin').id, context={'lang': 'en_US', 'tz': 'UTC'})
         private = private_names(env)
-        js, css = export_assets(env)   # slow, so before the proposal: new fields lock their table until the rollback
+        js, css, made = export_assets(env)   # slow, so before the proposal: new fields lock their table until the rollback
         env.cr.execute("SET LOCAL lock_timeout = '5s'")
         create_proposal(env, mock)
         actions, views, info = export_actions(env, mock)
@@ -317,12 +334,13 @@ def main(env):
             'major': MAJOR, 'enterprise': 'web_enterprise' in installed, 'actions': actions, 'views': views, 'fields': fields, 'model_info': info,
             'rec_names': rec_names, 'session': session, 'menus': shown_menus,
             'currency_id': currency, 'custom': custom_parts(env, mock, views, set(info), shown_menus),
+            'made_from': {**{k: mock.get(k) for k in ('modules', 'apps', 'models', 'fields', 'views', 'menus', 'actions', 'currency')}, 'records': sorted(mock.get('records', {}))},   # build.py compares
         }
         env.cr.rollback()   # give the tables free before writing the files
         os.makedirs(WORK, exist_ok=True)
         for name, content in (('app.js', js), ('app.css', css), ('data.json', json.dumps(jsonable(data))),
-                              ('private.json', json.dumps(private))):
-            with open(os.path.join(WORK, name), 'w', encoding='utf-8') as handle:
+                              ('private.json', json.dumps(private)), ('assets.json', json.dumps([made, digest(js), digest(css)]))):
+            with open(os.path.join(WORK, name), 'w', encoding='utf-8', newline='') as handle:
                 handle.write(content)
         print('MOCK-OK Odoo %s, %s actions, %s models' % (MAJOR, len(actions), len(info)))
     except Exception as error:

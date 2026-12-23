@@ -220,7 +220,7 @@ The export adds the proposed fields and views in a transaction that is always ro
 which step it is at and keeps each finished step: if it is stopped, also by itself after 570 seconds, run the same command again and it goes on where it was. Never put a `sleep`
 or a pipe such as `tail` around it: that takes from its time, and hides what it says. Steps that did not
 change are not played again, so make all changes of a round first, then export, build and record once. Changing one step plays that step;
-changing views, fields, records or rules plays them all; changing criteria, decisions, `technical` or `links` plays none. `--all` plays every
+changing a view or the label of a proposed field plays the steps that show it; changing records, rules or anything else of a field plays them all; changing criteria, decisions, `technical` or `links` plays none. `--all` plays every
 step again, only for when a screen looks out of date.
 
 `Chrome did not start` or `Chrome got stuck` can happen when Odoo.sh refuses Chrome more threads: `record.py` tries again by itself. `CHROME DOES NOT START` or `CHROME GETS STUCK`: run it once more after a few minutes, never test,
@@ -229,7 +229,8 @@ clean or kill Chrome yourself. Still not: say that the mock could not be recorde
 Ignore the load average on Odoo.sh: it counts the whole server, also the builds of others, and is often 40 or more while this build does nothing.
 Don't wait, stop or warn because of it. `ps` shows what runs on this build.
 
-Export again only when `models`, `fields`, `views`, `menus`, `actions` or `modules` change. For the rest, build and record.
+**After a change, start with `build.py`, not with the export.** It puts new labels, help and choices of proposed fields in by itself, and says `EXPORT FIRST` when something has to come from Odoo.
+So a new label is only build and record. When you changed `views` you know that an export is needed: start there.
 
 Only on a development build. The proposed fields lock their tables for a moment, so others on the same build may wait; it refuses on
 production.
@@ -336,7 +337,7 @@ When a review arrives, read that thread and do everything in it in one go:
 | Hide, read-only, required | `invisible`, `column_invisible`, `readonly` or `required` in the view |
 | Comment | What the words ask for |
 
-1. Change `mock.json`, export again (views changed), build, record, and look at the changed screens.
+1. Change `mock.json`, build (export before it only when `views` changed or it says `EXPORT FIRST`), record, and look at the screens it names, not at the others.
 2. Publish the new version to the **same** developer address. The customer gets a new file only when the consultant wants to send
    one, so they never see half-finished work.
 3. Reply in the thread: what changed, and what you did not do and why. Resolve it when everything is done.

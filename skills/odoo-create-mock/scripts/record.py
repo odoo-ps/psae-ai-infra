@@ -346,12 +346,41 @@ def fingerprint(*parts):
 
 def surroundings(mock, data, work):
     """Everything besides the step itself that its screens depend on. Odoo gives the proposed actions, views and menus a new number in every export: left out."""
-    data = {**data, 'views': {k: {n: v for n, v in view.items() if n != 'id'} for k, view in data['views'].items()},
+    ours = {(f['model'], f['name']) for f in mock.get('fields', [])}
+    data = {**{k: v for k, v in data.items() if k not in ('views', 'custom', 'made_from')},   # views and labels: per step, in `same_screens`
+            'fields': {m: {n: {k: v for k, v in f.items() if k not in WORDS} if (m, n) in ours else f for n, f in fields.items()} for m, fields in data['fields'].items()},
             'actions': {k: {**{n: v for n, v in a.items() if n not in ('id', 'app_id')}, 'views': [v[1] for v in a['views']]} for k, a in data['actions'].items()},
             'menus': [{n: v for n, v in m.items() if n in ('name', 'xmlid')} for m in data['menus'].values()]}
     scripts = [build.read(build.HERE, n) for n in ('expression.js', 'client.js', 'client_service.js', 'shell.js', 'shell.css', 'build.py', 'record.py')]
-    return fingerprint({k: v for k, v in mock.items() if k not in NOT_ON_SCREENS}, data, build.read(work, 'app.js'), build.read(work, 'app.css'),
+    return fingerprint({k: v for k, v in mock.items() if k not in NOT_ON_SCREENS and k not in ('views', 'fields')}, build.without_words(mock.get('fields')), data, build.read(work, 'app.js'), build.read(work, 'app.css'),
                        datetime.date.today().isoformat(), *scripts)   # the date: Odoo colours what is late
+
+
+WORDS = ('string', 'help', 'selection')
+HIDDEN = re.compile(r'(?:<field name="\w+" (?:column_)?invisible="True"(?: readonly="True")?/>\s*){2,}')   # added by Odoo itself, each time in another order
+
+
+def labels(mock):
+    return {'%s.%s' % (f['model'], f['name']): [f['label'], f.get('help'), f.get('selection')] for f in mock.get('fields', [])}
+
+
+def views_of(data, opened):
+    """The views that a step can show: those of every action on a model it opened, or on a table inside such a model."""
+    models = {data['actions'][key]['res_model'] for key in opened if key in data['actions']}
+    models |= {f['relation'] for m in models for f in data['fields'].get(m, {}).values() if str(f.get('type')).endswith('2many') and f.get('relation')}
+    return {k: fingerprint({n: v if n != 'arch' else HIDDEN.sub(lambda run: ''.join(sorted(re.findall('<[^>]*>', run.group()))), v) for n, v in view.items() if n != 'id'}) for k, view in data['views'].items() if data['actions'][k.rsplit('/', 1)[0]]['res_model'] in models}
+
+
+def same_screens(kept, mock, data):
+    """Does this recorded step look the same with the views and labels of now? A changed label counts where its field, or the old words, are on a screen."""
+    if not kept or kept['views'] != views_of(data, kept['opened']):
+        return False
+    now, screens = labels(mock), ' '.join(f['html'] for f in kept['frames'])
+    for key, old in kept['labels'].items():
+        words = [old[0], *(option[1] for option in old[2] or [])]
+        if now.get(key) != old and (re.search(r'"%s(?:_\d+)?"' % re.escape(key.rsplit('.', 1)[1]), screens) or any(build.markup.escape(w, quote=False) in screens for w in words)):
+            return False
+    return True
 
 
 def play(chrome, live, steps, todo, shots, keep, problems):
@@ -366,6 +395,7 @@ def play(chrome, live, steps, todo, shots, keep, problems):
             raise Stuck('Odoo did not start in the page in %s s' % chrome.patience)
     at_start = chrome.run('return MOCK_CLIENT.log.splice(0)')
     problems += at_start
+    chrome.patience = min(chrome.patience, 40) if chrome.flags is LEAN else chrome.patience   # it is loaded: a step takes seconds, so one that hangs goes to a new Chrome soon
     for count, index in enumerate(todo, 1):
         start, step = time.time(), steps[index]
         chrome.run('await MOCK_SHELL.go(%d); %s' % (index, SETTLE))
@@ -378,7 +408,7 @@ def play(chrome, live, steps, todo, shots, keep, problems):
             chrome.shot(os.path.join(shots, '%02d-%d.jpg' % (index + 1, sub)))
         found = ['step %s: nothing on the screen for the note at %s' % (index + 1, m) for m in sorted(missing)] + chrome.run('return MOCK_CLIENT.log.splice(0)')
         problems += found
-        keep(index, taken, not found and not at_start)
+        keep(index, taken, not found and not at_start, chrome.run('return MOCK_CLIENT.opened()'))
         print('step %s recorded in %.0f s (%s of %s)' % (index + 1, time.time() - start, count, len(todo)), flush=True)
 
 
@@ -438,23 +468,23 @@ def main(folder, everything=False):
     except (OSError, ValueError):
         kept = {}
     known = kept.get('steps', {})
-    frames = [known.get(key) if all(os.path.exists(os.path.join(shots, p)) for p in names) else None for key, names in zip(keys, pictures)]
+    frames = [known[key]['frames'] if same_screens(known.get(key), mock, data) and all(os.path.exists(os.path.join(shots, p)) for p in names) else None for key, names in zip(keys, pictures)]
     todo = [i for i, taken in enumerate(frames) if not taken]
     for old in glob.glob(os.path.join(shots, '*.jpg')):
         if os.path.basename(old) not in {p for i, names in enumerate(pictures) if i not in todo for p in names}:
             os.remove(old)
-    kept = {'steps': {k: f for k, f in zip(keys, frames) if f}, 'css': kept.get('css'),
+    kept = {'steps': {k: {**known[k], 'labels': labels(mock)} for k, f in zip(keys, frames) if f}, 'css': kept.get('css'),
             'unseen': [p for p in kept.get('unseen', []) if os.path.exists(os.path.join(shots, p))]}
 
     def save():
         build.write(memory + '.new', json.dumps(kept))
         os.replace(memory + '.new', memory)   # never half a file when this run is stopped
 
-    def keep(index, taken, clean):
+    def keep(index, taken, clean, opened):
         frames[index] = taken
         kept['unseen'] = sorted({*kept['unseen'], *pictures[index]})
         if clean:   # a step with a problem is played again next time
-            kept['steps'][keys[index]] = taken
+            kept['steps'][keys[index]] = {'frames': taken, 'opened': opened, 'labels': labels(mock), 'views': views_of(data, opened)}
         save()
 
     save()
@@ -464,7 +494,9 @@ def main(folder, everything=False):
     def work_with(chrome):
         left = [i for i in todo if not frames[i]]
         if left:
+            patience = chrome.patience
             play(chrome, live, steps, left, shots, keep, problems)
+            chrome.patience = patience
         page, full = build.page_data(mock, False), build.page_data(mock, True)
         same = fingerprint(around, frames)
         if (kept['css'] or [None])[0] != same:
