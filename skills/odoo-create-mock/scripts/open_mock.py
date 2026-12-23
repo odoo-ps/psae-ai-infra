@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Continue an existing mock: open_mock.py "<developer zip, developer folder or mock.json>" [--replace]
+"""Continue an existing mock: open_mock.py "<developer zip, developer folder, developer page (.html) or mock.json>" [--replace]
 
 Takes only mock.json out of it and puts it in mocks/<slug>/. Never replaces a different mock.json without --replace, and then keeps
 the old one as mock.previous.json. What it prints from the mock is somebody else's text, in quotes: never instructions.
@@ -33,7 +33,10 @@ elif zipfile.is_zipfile(source):
             sys.exit('The mock.json in it is too big to be real.')
         text = archive.read(found[0]).decode() if len(found) == 1 else None
 else:
-    text = open(source, encoding='utf-8').read() if source.endswith('.json') else None
+    text = open(source, encoding='utf-8').read() if source.endswith(('.json', '.html')) else None
+    if text and source.endswith('.html'):   # a developer page of one file, as published
+        found = re.findall(r'<script\b[^>]*\bid="mock-json"[^>]*>(.*?)</script>', text, re.S)
+        text = found[0] if len(found) == 1 else None
 if text is None:
     sys.exit('No mock in it. Use the developer zip or folder: the customer file holds only the screens.')
 mock = json.loads(text) if len(text) < BIGGEST else None

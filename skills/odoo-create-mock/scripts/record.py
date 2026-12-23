@@ -4,7 +4,7 @@
 Each finished step is kept in <folder>/_work/recorded.json. A step that did not change is not played again, and a run that was stopped goes on where
 it was. `--all` plays every step again. `--clean`, when the mock is finished: removes _work and what stopped runs left of Chrome, and records nothing.
 Both hold recorded screens and only the styles those screens use, none of Odoo's JavaScript. The customer copy is one file (a folder when it is too big);
-the developer copy is a folder whose small index.html holds the whole agreement as text.
+the developer copy is a folder whose small index.html holds the whole agreement as text, and the same as one file for a tool that publishes only one.
 Screenshots land in <folder>/_work/shots. Chrome is driven over a pipe, so nothing has to be installed.
 """
 import base64
@@ -336,6 +336,10 @@ SETTLE = '''await new Promise(r => setTimeout(r, 50));
     await new Promise(r => setTimeout(r, 50));'''
 
 
+# Odoo lays out its top bar with flex or grid in every version; without its styles that is a plain block
+BARE = '[...document.querySelectorAll(".o_main_navbar")].some((el) => getComputedStyle(el).display === "block")'
+
+
 def fingerprint(*parts):
     return hashlib.sha256('\0'.join(p if isinstance(p, str) else json.dumps(p, sort_keys=True) for p in parts).encode()).hexdigest()
 
@@ -482,16 +486,21 @@ def main(folder, everything=False):
             single = os.path.join(customer, 'index.html')
         first = build.write_folder(developer, mock, full, frames, css, True)
         shutil.make_archive(developer, 'zip', os.path.dirname(developer), os.path.basename(developer))
-        for name, path in (('customer', single), ('developer', os.path.join(developer, 'index.html'))):   # play both to their end
+        build.write_page(build.one_page(folder), mock, full, frames, css)
+        wrapped = os.path.join(work, 'as-published.html')   # claude.ai puts the page inside a page of its own
+        build.write(wrapped, '<!doctype html><html><head><meta charset=utf8><style>body{margin:0}</style></head><body>\n%s\n</body></html>' % build.read(build.one_page(folder)))
+        for name, path in (('customer', single), ('developer', os.path.join(developer, 'index.html')), ('developer-page', wrapped)):   # play each to its end
             chrome.open(path)
             for index, step in enumerate(mock['steps']):
                 for sub in range(len(step.get('do', [])) + 1):
                     chrome.run('await MOCK_SHELL.%s' % ('next()' if sub else 'go(%d)' % index))
             chrome.run('await new Promise(r => setTimeout(r, 200))')
             chrome.shot(os.path.join(shots, '99-%s-last.jpg' % name))
-            state = chrome.run('return {...MOCK_SHELL.state(), empty: document.body.innerText.trim().length < 50, styles: document.styleSheets.length}')
+            state = chrome.run('return {...MOCK_SHELL.state(), empty: document.body.innerText.trim().length < 50, bare: %s}' % BARE)
             if state['at'] != len(mock['steps']) - 1 or state['sub'] != state['acts'] or state['empty']:
                 problems.append('the %s copy stops at step %s' % (name, state['at'] + 1))
+            if state['bare']:
+                problems.append('the %s copy lost the Odoo styles: its screens are unreadable, do not share or publish it' % name)
             chrome.run('await MOCK_SHELL.go(-1)')
             chrome.shot(os.path.join(shots, '98-%s-first.jpg' % name))
         return single, first
@@ -520,8 +529,8 @@ def main(folder, everything=False):
         print('LOOK AT the new screens: %s' % ' '.join(sheets(shots, kept['unseen'])))
         kept['unseen'] = []
         save()
-    print('customer:  %s\ndeveloper: %s (first page %d KB) and %s.zip\n%s screens, screenshots in %s' % (
-        single, os.path.join(developer, 'index.html'), first / 1000, developer, sum(map(len, frames)), shots))
+    print('customer:  %s\ndeveloper: %s (first page %d KB) and %s.zip\nto publish when only one file can be: %s\n%s screens, screenshots in %s' % (
+        single, os.path.join(developer, 'index.html'), first / 1000, developer, build.one_page(folder), sum(map(len, frames)), shots))
     on_screen = {n for taken in frames for f in taken for n in re.findall(r'\b(?:data-)?name="(\w+)"', f['html'])}
     text = build.plain(build.visible(frames))
     custom = [build.one_line('%s (%s)' % (label, name.split(':')[0])) for name, label in sorted(data.get('custom', {}).items())

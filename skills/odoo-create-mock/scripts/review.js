@@ -4,7 +4,8 @@
 (() => {
 "use strict";
 const S = window.MOCK_SHELL, root = document.getElementById("mock-shell").shadowRoot, steps = window.MOCK_PAGE.steps, LIMIT = 3900;
-let on = false, list = [], open = null, moving = null, api = null, message = "", draft = null, reviews = null, news = [], anchors = null, threads = [], commenting = false;
+let on = false, list = [], open = null, moving = null, api = null, message = "", draft = null, reviews = null, news = [], anchors = null, threads = [], commenting = false, asking = false, asked = "";
+const answers = {};   // what is typed under a question of Claude, by review
 const shown = (el) => el && el.getBoundingClientRect().width > 0;
 const words = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
 const css = (v) => CSS.escape(v);
@@ -68,18 +69,20 @@ function pack(ref) { let text = `Mock review${ref ? ` ${ref}` : ""}. Please appl
 const style = document.createElement("style"); style.textContent = `#review{position:fixed;right:16px;bottom:80px;width:340px;max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 10px 30px #0003;padding:14px;font-size:14px;z-index:2147482006}
 #review[hidden]{display:none}#review h3{margin:0 0 8px;font-size:15px}#review label{display:block;margin:10px 0 0;font-weight:600;font-size:13px}#review input,#review select,#review textarea{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:4px;font:inherit;font-weight:400;background:#fff;color:inherit}
 #review .row{display:flex;gap:8px;margin-top:12px;align-items:center}#review button{padding:7px 12px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}#review button.main{background:#714b67;border-color:#714b67;color:#fff}#review button:disabled{opacity:.5;cursor:default}
-#review ol{margin:8px 0;padding-left:20px}#review li{margin:6px 0}#review li button{padding:1px 7px;font-size:12px}#review .muted{color:#6b7280;font-size:13px}.dots button.said{background:#d9822b!important;box-shadow:0 0 0 3px #d9822b44}nav button.on{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}
+#review ol{margin:8px 0;padding-left:20px}#review li{margin:6px 0}#review li button{padding:1px 7px;font-size:12px}#review .muted{color:#6b7280;font-size:13px}#review .ask+.ask{margin-top:16px;padding-top:12px;border-top:1px solid #d1d5db}#review .ask p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}#review .ask .row{flex-wrap:wrap}#asks{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}#asks[hidden]{display:none}#news button{flex:none;padding:5px 10px;border:1px solid #d9822b;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}#news button[hidden]{display:none}.dots button.said{background:#d9822b!important;box-shadow:0 0 0 3px #d9822b44}nav button.on{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}
 #news{position:fixed;left:16px;bottom:76px;max-width:min(440px,calc(100vw - 32px));z-index:2147482005;display:flex;gap:10px;align-items:center;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 6px 20px #0003;padding:10px 14px;font-size:14px;line-height:1.35}
 #news.here{background:#fff4e0;border-color:#d9822b}#news i{flex:none;width:12px;height:12px;border-radius:50%;background:#d9822b}#news.work i{background:none;border:2px solid #d9822b;border-right-color:transparent;animation:turn 1s linear infinite}#news.done i{background:#2e7d32}
 .dots button.doing{background:#d9822b!important;animation:blink 1.2s ease-in-out infinite}.dots button.queued{outline:2px dashed #d9822b;outline-offset:2px}@keyframes turn{to{transform:rotate(1turn)}}@keyframes blink{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){#news i,.dots button.doing{animation:none!important}}`;
 const panel = document.createElement("div"); panel.id = "review"; panel.hidden = true;
 const toggle = document.createElement("button"); toggle.id = "reviewing"; toggle.textContent = "Review";
-const banner = document.createElement("div"), told = document.createElement("span"); banner.id = "news"; banner.hidden = true; banner.setAttribute("role", "status"); banner.append(document.createElement("i"), told);
-root.append(style, panel, banner); root.querySelector("nav .ctl").append(toggle);
+const banner = document.createElement("div"), told = document.createElement("span"); banner.id = "news"; banner.hidden = true; banner.setAttribute("role", "status"); const asks = document.createElement("button"), read = document.createElement("button"); asks.id = "asks"; asks.hidden = read.hidden = true; read.textContent = "Read and answer";
+banner.append(document.createElement("i"), told, read);
+root.append(style, panel, banner); root.querySelector("nav .ctl").append(toggle, asks);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 async function render() {
     draft = null;
-    toggle.classList.toggle("on", on); toggle.textContent = list.length ? `Review (${list.length})` : "Review"; panel.hidden = !on; document.documentElement.style.cursor = on ? "crosshair" : "";
+    read.hidden = asking || !unanswered().length; toggle.classList.toggle("on", on); toggle.textContent = list.length ? `Review (${list.length})` : "Review"; panel.hidden = !on && !asking; document.documentElement.style.cursor = on ? "crosshair" : "";
+    if (asking) { return questions(); }
     if (!on) { return; }
     if (moving) { return panel.replaceChildren(make("h3", { textContent: `Move "${open.label}"` }), make("p", { className: "muted", textContent: "Click the field, button, column or tab it should go next to." }), make("button", { textContent: "Cancel", onclick: () => { moving = null; render(); } })); }
     if (open) { return form(); }
@@ -116,11 +119,45 @@ async function submit(button) {
     catch (e) { noted?.then((ok) => ok && entry.delete().catch(() => {})); message = { consent_required: "Not sent: this page needs your permission to comment. Press Send again and allow it.", claude_unavailable: "Not sent: the Claude session is not running. Your changes are kept.", rate_limited: "Not sent: too many messages. Wait a minute and try again.", forbidden: "Not sent: you cannot comment on this page." }[e?.code] || "This may not have been sent. Look in the comments before sending again."; }
     render();
 }
-toggle.onclick = () => { on = !on; open = moving = null; render(); };
+toggle.onclick = () => { on = !on; open = moving = null; asking = false; render(); };
+
+// ---------------------------------------------------------------- what Claude asks: it stays on the page until somebody answers or closes it
+const BLOCKED = { writers_only: "Only people who can edit this page can send to Claude. Copy your answer and give it to the consultant.", no_session: "The Claude session that made this mock is not running. Start it, or copy your answer." };
+const unanswered = () => news.filter((r) => /^(question|failed)$/.test(r.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+const wording = (r) => typeof r.question === "string" && r.question.trim() ? r.question.trim().slice(0, 3000) : "Claude did not write it here. Open the comments of this page, also the resolved ones, to read it.";
+const cut = (text, most) => { while (size(text) > most) { text = text.slice(0, -20); } return text; };
+const replyTo = (r, text) => { const head = `Mock review ${r.id}. `, tail = `My answer: ${text}\nPlease go on with this review and update this page.`; return `${head}You asked: "${cut(wording(r).replace(/\s+/g, " "), Math.max(0, LIMIT - size(head + tail) - 40))}"\n${tail}`; };
+async function questions() {
+    const all = unanswered(), buttons = [];
+    if (!all.length) { asking = false; return render(); }
+    panel.replaceChildren(...all.map((r) => {
+        const about = stepsOf([r]), options = (Array.isArray(r.options) ? r.options : []).filter((o) => typeof o === "string" && o.trim()).slice(0, 4), why = make("p", { className: "muted" });
+        const text = make("textarea", { rows: 3, maxLength: 1000, value: answers[r.id] || "", placeholder: "Your answer", oninput: () => { answers[r.id] = text.value; } }); text.setAttribute("aria-label", "Your answer to Claude");
+        const send = make("button", { className: "main", textContent: "Send answer", disabled: true, onclick: () => answer(r, text.value.trim(), send, why) }); buttons.push([send, why]);
+        return make("div", { className: "ask" }, make("h3", { textContent: r.state === "question" ? "Claude asks" : "Claude could not finish this" }), make("p", { textContent: wording(r) }),
+            make("div", { className: "row" }, ...about.slice(0, 5).map((n) => make("button", { textContent: n ? `Show step ${n}` : "Show first page", onclick: () => S.go(n - 1) }))),
+            make("div", { className: "row" }, ...options.map((o) => make("button", { textContent: o.slice(0, 80), onclick: () => { text.value = answers[r.id] = o; text.focus(); } }))), text,
+            make("div", { className: "row" }, send, make("button", { textContent: "Copy", onclick: async (e) => { try { await navigator.clipboard.writeText(replyTo(r, text.value.trim())); e.target.textContent = "Copied"; } catch { why.textContent = "Copying is not allowed here."; } } }),
+                make("button", { textContent: "Close question", title: "Nothing is sent to Claude", onclick: async (e) => { if (e.target.textContent === "Close question") { e.target.textContent = "Close without answer?"; return; } try { await reviews.doc(r.id).set({ ...stored(r), state: "closed", at: new Date().toISOString() }); } catch { why.textContent = "Not closed: you can only read here."; } } })), why);
+    }), make("div", { className: "row" }, make("button", { textContent: "Hide", onclick: () => { asking = false; render(); } })));
+    let can = "off"; try { can = api ? await api.canSendToClaude() : "off"; } catch { /* stays off */ }
+    for (const [send, why] of buttons) { send.disabled = can !== "available"; why.textContent = can === "available" ? "" : BLOCKED[can] || "Sending works from the claude.ai link. Here, copy your answer and paste it into Claude."; }
+}
+const stored = ({ id, ...rest }) => rest;
+async function answer(r, text, send, why) {
+    if (!text) { why.textContent = "Write or choose an answer first."; return; }
+    send.disabled = true; send.textContent = "Sending…"; const entry = reviews?.doc(r.id);
+    // as with a review: noted before it is sent, so that it never overwrites what Claude writes when it starts
+    const noted = entry?.set({ ...stored(r), state: "sent", at: new Date().toISOString() }).then(() => true, () => false);
+    try { await api.sendToClaude({ anchor: await api.anchorFor(document.body), text: replyTo(r, text) }); delete answers[r.id]; }
+    catch (e) { if (await noted) { await entry.set(stored(r)).catch(() => {}); }
+        asking = true; await render(); const says = make("p", { textContent: { consent_required: "Not sent: this page needs your permission to comment. Press Send answer again and allow it.", claude_unavailable: "Not sent: the Claude session is not running. Your answer is kept.", rate_limited: "Not sent: too many messages. Wait a minute and try again.", forbidden: "Not sent: you cannot comment on this page." }[e?.code] || "This may not have been sent. Look in the comments before sending again." }); says.setAttribute("role", "alert"); panel.prepend(says); }
+}
+asks.onclick = read.onclick = () => { asking = !asking; on = false; open = moving = null; render(); };
 
 window.MOCK_REVIEW = {
     spot, find, place,   // for sticky.js
-    get on() { return on || commenting; }, painted() { preview(); pins(); tell(); if (on && !open) { render(); } }, line, list: () => list,
+    get on() { return on || commenting; }, painted() { preview(); pins(); tell(); if (on && !open && !asking) { render(); } }, line, list: () => list,
     click(el) {
         const s = S.state(), hit = spot(el);
         if (anchors && commenting) { return comment(hit, el); }
@@ -153,20 +190,20 @@ root.addEventListener("click", (e) => { if (!(on || commenting) || S.state().at 
 addEventListener("resize", pins);
 async function connect(c) {
     api = c;
-    try { anchors = await c?.customAnchors?.({ mode: (v) => { commenting = v; if (v) { on = false; } else { threads = []; pins(); } render(); }, threads: (l) => { threads = l; pins(); }, reveal: async (id) => { const t = threads.find((x) => x.id === id), a = t && about(t); if (a) { await S.go(a.step, a.sub); pins(); } } }) || null; } catch { anchors = null; }
+    try { anchors = await c?.customAnchors?.({ mode: (v) => { commenting = v; if (v) { on = asking = false; } else { threads = []; pins(); } render(); }, threads: (l) => { threads = l; pins(); }, reveal: async (id) => { const t = threads.find((x) => x.id === id), a = t && about(t); if (a) { await S.go(a.step, a.sub); pins(); } } }) || null; } catch { anchors = null; }
     if (on && !open && !moving) { render(); }
 }
 
 // ---------------------------------------------------------------- what happens with the reviews, for everybody who has the page open
-// One entry per review in the published page's `db`: { state, steps (1 is the first step, 0 the first page), count, note, at }. The page writes "sent",
-// Claude writes the rest: working, then done, question or failed.
+// One entry per review in the published page's `db`: { state, steps (1 is the first step, 0 the first page), count, note, question, options, at }. The page writes "sent",
+// Claude writes the rest: working, then done, question or failed. An answer makes it "sent" again; "closed" is a question nobody has to answer any more.
 const MINUTE = 60000, age = (r) => (Date.now() - Date.parse(r.at)) / MINUTE, running = (r) => r.state === "working" && age(r) < 180, waiting = (r) => r.state === "sent" && age(r) < 180;
 const clock = (r) => new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const stepsOf = (all) => [...new Set(all.flatMap((r) => Array.isArray(r.steps) ? r.steps : []))].filter((n) => Number.isInteger(n) && n >= 0 && n <= steps.length).sort((a, b) => a - b);
 function named(list) { const n = list.filter((x) => x); if (!list.length) { return "the mock"; } if (list.length > 5) { return `${list.length} screens`; }
     const text = n.length > 1 ? `steps ${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : n.length ? `step ${n[0]}` : ""; return [list.includes(0) && "the first page", text].filter(Boolean).join(" and "); }
 function tell() {
-    const work = news.filter(running), queue = news.filter(waiting), last = news.filter((r) => /^(done|question|failed)$/.test(r.state)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), asks = last.find((r) => r.state !== "done" && age(r) < 1440), done = last.find((r) => r.state === "done" && age(r) < 10);
+    const work = news.filter(running), queue = news.filter(waiting), left = unanswered(), done = news.filter((r) => r.state === "done" && age(r) < 10).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
     const now = S.state().at + 1, doing = stepsOf(work), next = stepsOf(queue), more = queue.length === 1 ? "1 more review is waiting." : `${queue.length} more reviews are waiting.`; let text = "", kind = "";
     if (work.length) {
         const newest = work.reduce((a, b) => Date.parse(a.at) > Date.parse(b.at) ? a : b), note = typeof newest.note === "string" && newest.note ? ` (${newest.note.slice(0, 80)})` : "";
@@ -176,19 +213,21 @@ function tell() {
     } else if (queue.length) {
         const oldest = Math.max(...queue.map(age));
         text = oldest > 5 ? "Claude has not started on the review yet. It may be busy, or its session is closed." : `${queue.length > 1 ? `${queue.length} reviews were` : "A review was"} sent to Claude for ${named(next)}. Waiting for it to start.`;
-    } else if (asks) { text = asks.state === "question" ? "Claude has a question about a review. See the comments." : "Claude could not finish a review. See the comments."; }
+    } else if (left.length) { text = left.length > 1 ? `Claude needs an answer on ${left.length} reviews.` : left[0].state === "question" ? `Claude has a question about ${named(stepsOf(left))}.` : "Claude could not finish a review."; }
     else if (done) { kind = "done"; text = `Updated at ${clock(done)}: ${named(stepsOf([done]))}.`; }
+    asks.hidden = !left.length; asks.textContent = left.length > 1 ? `Claude asks (${left.length})` : "Claude asks"; read.hidden = !left.length || asking;
     banner.hidden = !text; banner.className = `${kind}${kind === "work" && doing.includes(now) ? " here" : ""}`; if (told.textContent !== text) { told.textContent = text; }
     root.querySelectorAll(".dots button").forEach((b, i) => { b.classList.toggle("doing", kind === "work" && doing.includes(i)); b.classList.toggle("queued", next.includes(i) && !(kind === "work" && doing.includes(i))); });
 }
 window.claude?.use?.("db").then((db) => { if (!db) { return; } reviews = db.collection("reviews");
-    reviews.onSnapshot((s) => { const was = news.some(running); news = s.docs.map((d) => d.data()).filter((r) => r && Number.isFinite(Date.parse(r.at))); tell(); if (was !== news.some(running) && on && !open && !moving) { render(); } }, () => { reviews = null; news = []; tell(); }); }, () => {});
+    reviews.onSnapshot((s) => { const was = news.some(running); news = s.docs.map((d) => ({ ...d.data(), id: d.id })).filter((r) => Number.isFinite(Date.parse(r.at)));
+        const now = JSON.stringify(unanswered()), changed = now !== asked; asked = now; tell(); if (asking && changed) { return render(); } if (was !== news.some(running) && on && !asking && !open && !moving) { render(); } }, () => { reviews = null; news = []; tell(); }); }, () => {});
 setInterval(tell, 15000);
 
 // a new version reloads the page: come back to the same screen with what was not sent yet, also what is still being typed
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ ...S.state(), title: steps[S.state().at]?.title, on, list, open: draft ? draft() : open, edits: list.indexOf(open) }));
+hot?.snapshot?.(() => ({ ...S.state(), title: steps[S.state().at]?.title, on, list, open: draft ? draft() : open, edits: list.indexOf(open), asking, answers }));
 const follow = (at, title) => { const i = at >= 0 && title && steps[at]?.title !== title ? steps.findIndex((s) => s.title === title) : -1; return i >= 0 ? i : at; };   // steps were added or moved
-hot?.ready?.(async (d) => { if (!d) { return; } const kept = (c) => ({ ...c, step: follow(c.step, c.title) }); list = Array.isArray(d.list) ? d.list.map(kept) : []; if (d.open) { open = kept(d.open); if (list[d.edits]) { Object.assign(list[d.edits], open); open = list[d.edits]; } if (open.step >= steps.length) { open = null; } } list = list.filter((c) => c.step < steps.length); on = !!d.on; d = { ...d, at: follow(d.at, d.title) }; if (d.at >= 0 && steps[d.at]) { await S.go(d.at, Math.min(d.sub || 0, (steps[d.at].do || []).length)); } render(); });
+hot?.ready?.(async (d) => { if (!d) { return; } const kept = (c) => ({ ...c, step: follow(c.step, c.title) }); list = Array.isArray(d.list) ? d.list.map(kept) : []; if (d.open) { open = kept(d.open); if (list[d.edits]) { Object.assign(list[d.edits], open); open = list[d.edits]; } if (open.step >= steps.length) { open = null; } } list = list.filter((c) => c.step < steps.length); on = !!d.on; asking = !!d.asking; Object.assign(answers, d.answers); d = { ...d, at: follow(d.at, d.title) }; if (d.at >= 0 && steps[d.at]) { await S.go(d.at, Math.min(d.sub || 0, (steps[d.at].do || []).length)); } render(); });
 window.claude?.use?.("comments").then(connect, () => {});
 })();

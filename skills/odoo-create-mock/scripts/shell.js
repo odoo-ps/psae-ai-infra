@@ -70,6 +70,8 @@ ${dev ? `<h2>For the developer</h2>${list("What exists already", dev.standard)}$
 <label><input type="checkbox" id="notes" checked> Notes</label><label><input type="checkbox" id="pink" checked> Additions</label></nav>`;
 const $ = (id) => root.getElementById(id);
 const pink = (kind, end, css) => P.additions?.[kind]?.length ? P.additions[kind].map((s) => `html.mock-pink ${s}${end}`).join(",") + `{${css}}` : "";
+// claude.ai puts the page inside a page of its own: the Odoo styles are then in the body, where the first change of step would delete them
+document.head.append(...document.body.querySelectorAll(":scope > style, :scope > link[rel=stylesheet]"));
 const page = document.createElement("style"); page.id = "mock-page-style";
 page.textContent = `html{height:100%!important;overflow:hidden!important}body{height:calc(100vh - 64px)!important;max-height:calc(100vh - 64px)!important;overflow:hidden!important;transform:translateZ(0)}.modal-dialog{max-height:calc(100vh - 96px)}` +
     pink("single", "", "outline:2px solid #e0218a!important;outline-offset:1px;border-radius:2px") +

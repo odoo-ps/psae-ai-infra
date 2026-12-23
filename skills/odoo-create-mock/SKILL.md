@@ -23,6 +23,7 @@ format in [`reference/mock_json.md`](reference/mock_json.md), complete example i
 |---|---|
 | `<slug> - customer.html` | The customer, always as a file. They leave sticky notes in it and send it back. Recorded screens to click through: no Odoo JavaScript, no technical notes, no decisions. It does hold the Odoo styles these screens use, and field and method names in its source. Above 5 MB it becomes a folder and a zip, one file per step |
 | `<slug> - developer/` and `.zip` | **The consultant, colleagues and the developer**: the copy they all open, review in and publish as the link. It goes on the development ticket **and is the copy to keep**: a later session continues from this zip. The same screens with the technical part. `index.html` is a few KB and holds the whole agreement as text, so a developer's Claude reads that and not the screens |
+| `<slug> - developer page.html` | Only for publishing: the developer copy as one file, for a session whose publishing tool takes one file. Never hand it over |
 | `criteria.md` | The same checklist as a plain text file |
 
 ## 1. Read the input
@@ -39,7 +40,7 @@ found, and go straight to `record.py mocks/<slug>` (section 6), then sections 7 
 new request that has nothing to do with it: mention the note in one line and go on with the request. If `record.py` says that `mock.json` was changed after the build, do what it says.
 
 **"Continue my mock", and `mocks/` has nothing:** the container was rebuilt. Look in the consultant's artifacts (the tool that lists them, search `Mock:`), and at the zips below. One that fits: say which; several:
-ask. Read its `files/mock.json` as a developer link, below, and set `links.developer` to the address you found it at. A page that says "The screens are not recorded yet" is a saved draft: its criteria are approved, so
+ask. Open it as a developer link, below, and set `links.developer` to the address you found it at. A page that says "The screens are not recorded yet" is a saved draft: its criteria are approved, so
 if it is the consultant's own, don't ask them again and go on at section 5.
 
 **Continue an earlier mock**, also one that someone else made in another session. Everything is in its `mock.json`: criteria, decisions,
@@ -48,8 +49,8 @@ views, records and steps. Get that file into `mocks/<slug>/`:
 - **Developer zip or folder:** the consultant uploads it in the Odoo.sh editor. No path given: look for it with
   `find /home/odoo/src/user -name "* - developer*.zip" -not -path "*/node_modules/*"`, and ask if there are several. Then `python3 .claude/skills/odoo-create-mock/scripts/open_mock.py "<path>"`. `DIFFERENT` means another version
   is already here: show both revisions, ask which one to continue, never choose yourself.
-- **Developer link:** read `files/mock.json` from the artifact with the artifact file-reading tool, save it as a file and run the same
-  script on it. If this session cannot open the link, ask for the zip.
+- **Developer link:** save `files/mock.json` from the artifact with the artifact file-reading tool and run the same script on it. No such file there: it was published as one page.
+  Read the page with the artifact tool so that its full source is saved as an `.html` file, and run the script on that file. If this session cannot open the link, ask for the zip.
 - **A customer file** cannot be continued, it holds only screens and notes: ask for the zip, and read the notes as in section 9.
 
 Then:
@@ -175,12 +176,21 @@ python3 .claude/skills/odoo-create-mock/scripts/build.py --check mocks/<slug>
 **Then save the draft at once**, before the slow part: an Odoo.sh rebuild deletes `mocks/`. `--check` wrote it: until the screens are recorded, `<slug> - developer/` and its zip hold one page
 with the agreement, and `mock.json`.
 
-- **First time, no `links.developer` yet:** publish the files of `<slug> - developer/` at the same paths (`index.html`, `files/mock.json`) as a **new, private** artifact titled `Mock: <title>`, and save its address
-  in `mock.json` as `"links": {"developer": …}`. This needs a tool that publishes several files at their own paths. Don't ask; say in one line that the mock is saved privately in their claude.ai artifacts and
+**How to publish**, here and in section 8. Look at the parameters of the tool you have, and use the first that fits. Being able to send only one page is never a reason not to publish:
+
+1. **`publish_files`** (claude-artifacts connector): every file of `<slug> - developer/` at its own path.
+2. **`Artifact` with a `files` parameter:** `file_path` is `index.html` of that folder, `files` holds the rest at their paths, `files/…`.
+3. **`Artifact` without `files`**, or the files are refused: `file_path` is `mocks/<slug>/<slug> - developer page.html`, alone. It is the whole developer copy, with `mock.json`, Review and sticky notes inside.
+   Publish it as it is: don't change it, and don't fold files together yourself.
+
+An address keeps the way it was first published where possible. When it changes, remove the files that the new way does not use.
+
+- **First time, no `links.developer` yet:** publish it as a **new, private** artifact titled `Mock: <title>`, and save its address
+  in `mock.json` as `"links": {"developer": …}`. Don't ask; say in one line that the mock is saved privately in their claude.ai artifacts and
   that the screens come at the same address. If they don't want that, leave it out.
 - **The page is still a draft** and the criteria changed: publish the new draft to the same address.
 - **The page has recorded screens:** never publish a draft over it, colleagues may have it open. It changes only when the new screens are recorded.
-- **No such tool, or it fails:** go on, and ask the consultant to download `<slug> - developer.zip` now from the Odoo.sh editor. It opens again like a finished one.
+- **No publishing tool at all, or it fails:** say which of the two, with the error it gave. The built-in tool needs a claude.ai login (`/login`), not an API key. Go on, and ask the consultant to download `<slug> - developer.zip` now from the Odoo.sh editor. It opens again like a finished one.
 
 ## 5. Install the missing apps
 
@@ -239,15 +249,15 @@ place, and the refusal says what the criterion says. Fix, rebuild, look again.
 
 ## 8. Hand over
 
-**Developer link.** The draft from section 4 now becomes the mock: publish every file of `<slug> - developer/` at the same paths to the address in `links.developer`, and take away files that are no longer in the folder.
-No address yet: publish it as a new, private artifact titled `Mock: <title>`. This needs a tool that publishes **several files at their own paths**; one that takes a single HTML page does not do: give the files then. After the first recording,
-allow Review and sticky notes with `declare_capabilities`:
+**Developer link.** The draft from section 4 now becomes the mock: publish it to the address in `links.developer`, in the way section 4 describes, and take away files that are no longer in the folder.
+No address yet: publish it as a new, private artifact titled `Mock: <title>`. After the first recording,
+allow Review and sticky notes with `declare_capabilities`, or with the `capabilities` parameter of `Artifact`:
 `{"comments": {"customAnchors": true}, "db": {}, "user": {"scopes": ["profile"]}}` (once; later versions keep it). The consultant
 shares it with colleagues with the Share button on the page; you cannot do that. Colleagues who should write sticky notes need
 **Contributor** access; Viewers can only read them. **Always** save the address in `mock.json` as
 `"links": {"developer": …}`, then build and record once more so the zip knows its page too. Publish later revisions to the same
-address, so the link in the ticket stays right. No such tool, or
-it fails: give the files.
+address, so the link in the ticket stays right. No publishing tool at all, or
+it fails: say why, and give the files.
 
 Never publish or send anything from `_work`: `live.html` there is only for the recorder and holds Odoo Enterprise code. Don't mention it as a result. Don't publish the customer copy either: customers may not be able to open a link, and their notes belong
 in the file.
@@ -298,9 +308,17 @@ writes an artifact's data (`db_write` or `write_db`), whole entry each time, and
 | **First thing**, before you change anything | `working`, with **every** screen you will change, also those the review doesn't name. 1 is the first step, 0 the first page |
 | When you start to export, to record and to publish | `working` again, new `at`, and `note` in a few words. After 20 minutes without news the page says that you may have stopped |
 | **After** the new version is published | `done` |
-| You need an answer first / it can't be done | `question` / `failed`, and say why in the thread |
+| You need an answer first / it can't be done | `question` / `failed`, with the full text in `question`, and the same text in the thread |
 
-Never leave an entry on `working` when you stop. `note` is read by everybody: no names, no customer data. No such tool, or it fails: go on without it, and say so once.
+**A question goes in the entry, not only in the thread.** People don't find the thread: it has no pin on the page. The page shows `question` behind a **Claude asks** button
+that stays until somebody answers or closes it:
+
+`{"state": "question", "steps": [2], "question": "<what was asked, why you stopped, what you suggest>", "options": ["Budget Category", "Budget Nature"], "at": "…"}`
+
+`question` is plain text that can be understood without the thread, at most 3000 characters. `options`: up to 4 short answers, the one you suggest first; leave it out when none fit. The answer comes
+back as a new message that starts with the same "Mock review <id>.": set that entry to `working`, do it, and resolve both threads. `closed`: nobody has to answer any more, leave that part as it was.
+
+Never leave an entry on `working` when you stop. `note`, `question` and `options` are read by everybody: no names, no customer data. No such tool, or it fails: go on without it, and say so once.
 
 **More reviews while you are busy.** They wait, and the page says so. Finish and publish the round you are in; don't mix a new review into it halfway. Then look with
 `read_comments` for everything that is waiting and do it **together as one next round**, oldest first, so there is one export and not several. Read each one against the mock as

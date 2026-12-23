@@ -281,7 +281,7 @@ def visible(frames):
     return [re.sub(r'<[^>]*>', '\n', h) for h in found] + [v for h in found for v in re.findall(r'\b(?:value|title|placeholder|alt|aria-label)="([^"]*)"', h)]
 
 
-def html(title, css, scripts, csp=CSP, internal=False, recorded=False):
+def html(title, css, scripts, csp=CSP, internal=False, recorded=False, first=''):
     prints = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s[8:-9].encode()).digest()).decode() for s in scripts if s.startswith('<script>')]
     policy = '<meta http-equiv="Content-Security-Policy" content="%s">' % csp.replace('SCRIPTS', ' '.join(prints))
     if recorded:   # only as a file: a published page has its own policy, and comments have to get through
@@ -290,12 +290,12 @@ def html(title, css, scripts, csp=CSP, internal=False, recorded=False):
     return ('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>%s</title><meta name="claude:search" content="%s">'
             '<meta name="generator" content="odoo-create-mock %s">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">%s'
-            '%s</head><body class="o_web_client">%s</body></html>') % (
+            '%s%s</head><body class="o_web_client">%s</body></html>') % (
         title.replace('&', '&amp;').replace('<', '&lt;'), SEARCH, 'developer' if internal else 'customer',
-        policy, style, '\n'.join(scripts))
+        policy, first, style, '\n'.join(scripts))
 
 
-def agreement(mock):
+def agreement(mock, one_file=False):
     """Everything a developer's agent needs, as plain text at the top of the first page."""
     out = [criteria_md(mock).split('\n## Revisions')[0], '\n## Steps shown in the mock']
     for number, step in enumerate(mock['steps'], 1):
@@ -303,9 +303,22 @@ def agreement(mock):
         out += ['   - %s' % ' '.join(str(a[k]) for k in ('click', 'fill', 'pick', 'value', 'then') if a.get(k)) for a in step.get('do', [])]
         out += ['   - note at %s: %s' % (n['at'], n['text']) for n in step.get('notes', [])]
     out += ['\n## Revisions'] + ['- %s' % r for r in mock.get('revisions', [])]
-    out += ['\n## Files', '- `files/mock.json`: the exact fields, views, sample records and rules behind the screens. Its `x_` names are placeholders; '
-            'the final names are above.', '- The other files are the recorded screens and Odoo styles. They hold nothing to build from.']
+    out += ['\n## Files', '- %s: the exact fields, views, sample records and rules behind the screens. Its `x_` names are placeholders; '
+            'the final names are above.' % ('The `mock-json` script in this page' if one_file else '`files/mock.json`'), '- The other files are the recorded screens and Odoo styles. They hold nothing to build from.']
     return '\n'.join(out)
+
+
+def inside(mock):
+    """mock.json within a page, for a developer page of one file. open_mock.py takes it out again."""
+    return '<script type="application/json" id="mock-json">%s</script>' % as_js(mock)
+
+
+def write_page(path, mock, page, frames, css):
+    """The developer copy as one file, to publish where only one file can be. The agreement and mock.json come before the heavy parts."""
+    text = '<script type="text/markdown" id="agreement">\n%s\n</script>\n%s\n' % (agreement(mock, True).replace('<', '&lt;'), inside(mock))
+    write(path, html('Mock: ' + mock['title'], css, [
+        script('window.MOCK_PAGE=%s;window.MOCK_FRAMES=%s;' % (as_js(page), as_js(frames))),
+        *(script(read(HERE, name)) for name in ('shell.js', 'review.js', 'sticky.js'))], RECORDED_CSP, True, True, text))
 
 
 def write_folder(folder, mock, page, frames, css, internal):
@@ -356,11 +369,13 @@ def write_draft(folder):
     shutil.rmtree(developer, ignore_errors=True)
     os.makedirs(os.path.join(developer, 'files'))
     write(os.path.join(developer, 'files', 'mock.json'), json.dumps(mock, ensure_ascii=False, indent=1))
-    write(os.path.join(developer, 'index.html'), DRAFT % {
+    values = {
         **{k: safe(mock.get(k) or v) for k, v in (('title', ''), ('summary', ''), ('version', ''), ('revision', 1), ('approved', 'no'))}, 'agreement': agreement(mock).replace('<', '&lt;'),
         'criteria': ''.join('<li><b>%s</b> Given %s, when %s, then %s.%s</li>' % (
             *(safe(str(c.get(k, '')).rstrip('.')) for k in ('id', 'given', 'when', 'then')), ' Never: %s.' % safe(str(c['must_not']).rstrip('.')) if c.get('must_not') else '') for c in mock['criteria']),
-        'steps': ''.join('<li><b>%s</b> %s</li>' % (safe(s['title']), safe(s['text'])) for s in mock['steps'])})
+        'steps': ''.join('<li><b>%s</b> %s</li>' % (safe(s['title']), safe(s['text'])) for s in mock['steps'])}
+    write(os.path.join(developer, 'index.html'), DRAFT % values)
+    write(one_page(folder), (DRAFT % {**values, 'agreement': agreement(mock, True).replace('<', '&lt;')}).replace('</head>', inside(mock) + '</head>', 1))
     shutil.make_archive(developer, 'zip', os.path.dirname(developer), os.path.basename(developer))
 
 
@@ -368,6 +383,11 @@ def names(folder):
     """The page that record.py plays, which holds Odoo Enterprise code and stays in _work, and the two copies to hand over."""
     slug = os.path.basename(os.path.abspath(folder))
     return [os.path.join(folder, '_work', 'live.html')] + [os.path.join(folder, '%s - %s' % (slug, kind)) for kind in ('customer', 'developer')]
+
+
+def one_page(folder):
+    """The developer copy as one file: only to publish, for a session whose publishing tool takes one file."""
+    return names(folder)[2] + ' page.html'
 
 
 def to_record(folder):
@@ -378,7 +398,7 @@ def to_record(folder):
 def outputs(folder):
     _live, customer, developer = names(folder)
     before = customer[:-len('customer')] + 'live.html'   # where older versions of this skill left that page
-    return [p for p in (before, customer + '.html', customer, customer + '.zip', developer, developer + '.zip') if os.path.lexists(p) and not os.path.islink(p)]
+    return [p for p in (before, customer + '.html', customer, customer + '.zip', developer, developer + '.zip', one_page(folder)) if os.path.lexists(p) and not os.path.islink(p)]
 
 
 def in_mocks(folder):

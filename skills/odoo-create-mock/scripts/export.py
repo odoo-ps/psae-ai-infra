@@ -101,6 +101,7 @@ def export_actions(env, mock):
         for mode, data in result['views'].items():
             mode = 'list' if mode == 'tree' else mode
             data = {k: v for k, v in data.items() if k in ('arch', 'id', 'model', 'custom_view_id', 'field_parent')}
+            data['arch'] = re.sub(r' data-used-by="[^"]*"', '', data['arch'])   # Odoo's own remark on why it added a field; nothing in the browser reads it
             views['%s/%s' % (key, mode)] = data
             if mode != 'search':
                 resolved.append([data['id'], mode])

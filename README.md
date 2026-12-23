@@ -199,7 +199,8 @@ the developer needs it installed.
 - **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
   changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
   Without a link, the list can be copied and pasted into the session. Everybody who has the page open sees a status at the bottom left and on the step
-  dots: sent, being updated (with the screens), updated, or a question. You can keep sending reviews meanwhile: they wait, and Claude takes them together
+  dots: sent, being updated (with the screens), or updated. When Claude has a question, an orange **Claude asks** button stays in the bar until you answer or close it: it opens the
+  question with an answer box, so you don't have to look for the comment. You can keep sending reviews meanwhile: they wait, and Claude takes them together
   in the next round. When the new version loads, what you had not sent yet is still there.
 - **Developer link: Sticky note.** Yellow notes that colleagues leave for each other anywhere on the mock. They show who wrote them, stay on
   the page through updates until somebody deletes them, and are not sent to Claude. Writing them needs Contributor access to the page;
@@ -210,7 +211,7 @@ zip is the copy that lasts: download it from the Odoo.sh editor after every roun
 the editor of a build with the same Odoo version and modules, start a new session, run `/odoo-create-mock "<slug> - developer.zip"` (or give the developer link) and say what to change. The criteria
 and decisions are inside, so nothing is asked twice. The agreement is also saved by itself: as soon as the criteria are approved, Claude
 puts a draft in the consultant's claude.ai artifacts, private and titled "Mock: …", and the recorded screens later take its place at the same address. After a rebuild, say
-"continue my mock": only the export, build and recording run again. Where Claude cannot publish, the developer zip holds the same draft to download. If only the recording failed, a new session on the same build is enough: say "record the mock". The note `TO-RECORD.md` in its folder tells
+"continue my mock": only the export, build and recording run again. This works with the claude-artifacts connector and with Claude Code's own Artifact tool, also when that takes only one page (as on Odoo.sh): the recorder writes `<slug> - developer page.html` for it. Where Claude cannot publish at all, the developer zip holds the same draft to download. If only the recording failed, a new session on the same build is enough: say "record the mock". The note `TO-RECORD.md` in its folder tells
 Claude that everything else is done. The same link can be updated only by someone who may edit that page; anyone else
 gets a new one. The customer file cannot be continued.
 
