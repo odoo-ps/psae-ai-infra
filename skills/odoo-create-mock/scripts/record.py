@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play every step of the live copy in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug> [--all | --clean]
+"""Play every step of the page that build.py made in headless Chrome, report problems, and write the copies to share: record.py mocks/<slug> [--all | --clean]
 
 Each finished step is kept in <folder>/_work/recorded.json. A step that did not change is not played again, and a run that was stopped goes on where
 it was. `--all` plays every step again. `--clean`, when the mock is finished: removes _work and what stopped runs left of Chrome, and records nothing.
@@ -109,7 +109,7 @@ class Chrome:
                 self.close()
                 raise
         sys.exit('CHROME DOES NOT START on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
-                 'yourself. If it fails again, give the consultant the live copy and the lines above.')
+                 'yourself. If it fails again, show the consultant the lines above.')
 
     def said(self):
         """The end of what Chrome itself wrote, and how it ended."""
@@ -128,7 +128,7 @@ class Chrome:
         self.pipes = []
         binary = next((p for p in map(shutil.which, CHROMES) if p), None)
         if not binary:
-            sys.exit('Chrome is not installed here: the copies to share cannot be recorded. The live copy still works.')
+            sys.exit('Chrome is not installed here: the copies to share cannot be recorded.')
         self.profile = tempfile.mkdtemp(prefix='%s%s-' % (os.path.basename(PROFILES), os.getpid()))
         to_read, self.to = os.pipe()
         self.back, to_write = os.pipe()
@@ -351,7 +351,7 @@ def surroundings(mock, data, work):
 
 
 def play(chrome, live, steps, todo, shots, keep, problems):
-    """Play the steps in `todo` in the live copy and hand each to `keep`. Adds to `problems`."""
+    """Play the steps in `todo` in the page and hand each to `keep`. Adds to `problems`."""
     chrome.open(live)
     end = time.time() + chrome.patience
     while not chrome.run('return Promise.race([MOCK_CLIENT.ready.then(() => true), new Promise(r => setTimeout(r, 1000, false))])'):
@@ -379,10 +379,10 @@ def play(chrome, live, steps, todo, shots, keep, problems):
 
 
 def unshared(folder):
-    """No copy to share is left from before, or from a run that did not get to its end."""
+    """No copy to share is left from before, or from a run that did not get to its end: only the draft."""
     for old in build.outputs(folder):
-        if old != build.names(folder)[0]:
-            shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
+        shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
+    build.write_draft(folder)
 
 
 def clean(folder):
@@ -398,6 +398,11 @@ def clean(folder):
             except BlockingIOError:
                 sys.exit('STILL RECORDING this mock: nothing removed, wait for that run')
             shutil.rmtree(work)
+    if os.path.isfile(build.to_record(folder)):   # it cannot be recorded any more without a new export
+        os.remove(build.to_record(folder))
+    for old in build.outputs(folder):   # Odoo's code, from an older version of this skill
+        if old.endswith(' - live.html'):
+            os.remove(old)
     print('CLEAN: _work is gone, %s leftover(s) of Chrome removed. Kept: %s' % (
         sweep(), ', '.join(['mock.json', 'criteria.md'] + [os.path.basename(p) for p in build.outputs(folder)])))
 
@@ -416,6 +421,8 @@ def main(folder, everything=False):
     unshared(folder)
     mock = json.loads(build.read(folder, 'mock.json'))
     live, customer, developer = build.names(folder)
+    if 'window.MOCK=%s;' % build.as_js(mock) not in build.read(live):
+        sys.exit('mock.json was changed after the build: run build.py first, and export.py before it when models, fields, views, menus, actions or modules changed')
     shots, memory = os.path.join(work, 'shots'), os.path.join(work, 'recorded.json')
     os.makedirs(shots, exist_ok=True)
     private, data = json.loads(build.read(work, 'private.json')), json.loads(build.read(work, 'data.json'))
@@ -502,10 +509,12 @@ def main(folder, everything=False):
                 chrome.close()
         else:
             sys.exit('CHROME GETS STUCK on this machine now. The finished steps are kept: wait a few minutes and run this again. Do not look for the cause '
-                     'yourself. If it fails again, give the consultant the live copy and the lines above.')
+                     'yourself. If it fails again, show the consultant the lines above.')
     except BaseException:
         unshared(folder)
         raise
+    if os.path.exists(build.to_record(folder)):   # both copies are there
+        os.remove(build.to_record(folder))
     problems = list(dict.fromkeys(problems))
     if kept['unseen']:   # also those of a run that was stopped
         print('LOOK AT the new screens: %s' % ' '.join(sheets(shots, kept['unseen'])))

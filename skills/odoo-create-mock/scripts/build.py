@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check mock.json, write criteria.md and build the live copy: build.py mocks/<slug>
+"""Check mock.json, write criteria.md and build the page that record.py plays: build.py mocks/<slug>
 
 `--check` stops after the checks and criteria.md, so it runs before anything is exported.
 The customer and developer copies are made by record.py. Standard library only.
@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, '..', 'assets')
 # SCRIPTS becomes the fingerprint of each script we put in the page: a script or handler that came from elsewhere does not run
 CSP = ("default-src 'none'; script-src SCRIPTS 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; "
-       "font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")   # Odoo compiles its own templates: unsafe-eval, live copy only
+       "font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")   # Odoo compiles its own templates: unsafe-eval, only in the page that record.py plays
 RECORDED_CSP = CSP.replace(" 'unsafe-eval'", '')
 AREAS = ('reuse', 'rule', 'triggers', 'data', 'screens', 'access', 'undo', 'company', 'volume', 'existing', 'connections', 'unchanged')
 TOO_BIG = 5e6   # bytes: a customer copy above this becomes a folder, one file per step
@@ -327,18 +327,58 @@ def write_folder(folder, mock, page, frames, css, internal):
         text = '<script type="text/markdown" id="agreement">\n%s\n</script>\n' % agreement(mock).replace('<', '&lt;')
     csp = RECORDED_CSP.replace("script-src SCRIPTS", "script-src 'self' file:").replace("style-src", "style-src 'self' file:")
     index = os.path.join(folder, 'index.html')
-    write(index, html(mock['title'], None, [text] + ['<script src="files/%s"></script>' % s for s in scripts], csp, internal, True))
+    write(index, html(('Mock: ' if internal else '') + mock['title'], None, [text] + ['<script src="files/%s"></script>' % s for s in scripts], csp, internal, True))
     return os.path.getsize(index)
 
 
+DRAFT = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mock: %(title)s</title><meta name="claude:search" content="Agreement for a mock of an Odoo solution: the workflow and the acceptance criteria. Its Odoo screens are not recorded yet.">
+<meta name="generator" content="odoo-create-mock draft"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#fff;color:#1f2937;font:16px/1.55 system-ui,sans-serif}header{background:#714b67;color:#fff;padding:36px max(20px,calc(50vw - 480px))}
+h1{margin:0 0 8px;font-size:32px;line-height:1.15}header p{margin:0;max-width:70ch}main{padding:8px max(20px,calc(50vw - 480px)) 48px}.wait{background:#fff4e0;border:1px solid #d9822b;border-radius:6px;padding:12px 16px;margin:24px 0}
+h2{font-size:20px;color:#714b67;margin:32px 0 8px}li{margin:10px 0;overflow-wrap:anywhere}</style></head><body>
+<header><h1>%(title)s</h1><p>%(summary)s</p></header>
+<main><p class="wait"><b>The screens are not recorded yet.</b> This page keeps what was agreed until they are, and then turns into the mock itself. Revision %(revision)s, approved %(approved)s, Odoo %(version)s.</p>
+<h2>What was agreed</h2><ul>%(criteria)s</ul><h2>Screens it will show</h2><ol>%(steps)s</ol></main>
+<script type="text/markdown" id="agreement">
+%(agreement)s
+</script></body></html>
+"""
+
+
+def write_draft(folder):
+    """Until the screens are recorded, the developer copy is one page with the agreement, and mock.json beside it. So there is always something to keep that a later
+    session can continue from, at the same place, in the same zip and at the same address as the finished mock."""
+    mock, developer = json.loads(read(folder, 'mock.json')), names(folder)[2]
+
+    def safe(value):
+        return str(value).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    shutil.rmtree(developer, ignore_errors=True)
+    os.makedirs(os.path.join(developer, 'files'))
+    write(os.path.join(developer, 'files', 'mock.json'), json.dumps(mock, ensure_ascii=False, indent=1))
+    write(os.path.join(developer, 'index.html'), DRAFT % {
+        **{k: safe(mock.get(k) or v) for k, v in (('title', ''), ('summary', ''), ('version', ''), ('revision', 1), ('approved', 'no'))}, 'agreement': agreement(mock).replace('<', '&lt;'),
+        'criteria': ''.join('<li><b>%s</b> Given %s, when %s, then %s.%s</li>' % (
+            *(safe(str(c.get(k, '')).rstrip('.')) for k in ('id', 'given', 'when', 'then')), ' Never: %s.' % safe(str(c['must_not']).rstrip('.')) if c.get('must_not') else '') for c in mock['criteria']),
+        'steps': ''.join('<li><b>%s</b> %s</li>' % (safe(s['title']), safe(s['text'])) for s in mock['steps'])})
+    shutil.make_archive(developer, 'zip', os.path.dirname(developer), os.path.basename(developer))
+
+
 def names(folder):
+    """The page that record.py plays, which holds Odoo Enterprise code and stays in _work, and the two copies to hand over."""
     slug = os.path.basename(os.path.abspath(folder))
-    return [os.path.join(folder, '%s - %s' % (slug, kind)) for kind in ('live.html', 'customer', 'developer')]
+    return [os.path.join(folder, '_work', 'live.html')] + [os.path.join(folder, '%s - %s' % (slug, kind)) for kind in ('customer', 'developer')]
+
+
+def to_record(folder):
+    """The note that tells any later session that only the recording is missing. It is there from the build until the copies are made."""
+    return os.path.join(folder, 'TO-RECORD.md')
 
 
 def outputs(folder):
-    live, customer, developer = names(folder)
-    return [p for p in (live, customer + '.html', customer, customer + '.zip', developer, developer + '.zip') if os.path.lexists(p) and not os.path.islink(p)]
+    _live, customer, developer = names(folder)
+    before = customer[:-len('customer')] + 'live.html'   # where older versions of this skill left that page
+    return [p for p in (before, customer + '.html', customer, customer + '.zip', developer, developer + '.zip') if os.path.lexists(p) and not os.path.islink(p)]
 
 
 def in_mocks(folder):
@@ -350,19 +390,23 @@ def in_mocks(folder):
 def main(folder, only_check):
     in_mocks(folder)
     if not only_check:   # never leave an older copy behind that could be sent by mistake
-        for old in outputs(folder):
+        for old in outputs(folder) + [p for p in (names(folder)[0], to_record(folder)) if os.path.isfile(p)]:
             shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
     mock = json.loads(read(folder, 'mock.json'))
     errors = check(mock)
     if errors:
         sys.exit('NOT READY\n- ' + '\n- '.join(map(one_line, errors)))
     write(os.path.join(folder, 'criteria.md'), criteria_md(mock))
-    write(os.path.join(folder, '.gitignore'), '_work/\n*.html\n*.zip\n* - customer/\n* - developer/\n')
+    write(os.path.join(folder, '.gitignore'), '_work/\nTO-RECORD.md\n*.html\n*.zip\n* - customer/\n* - developer/\n')
     if only_check:
         hints = check_first(mock)
         if hints:
             print('CHECK FIRST, before the slow part:\n- ' + '\n- '.join(map(one_line, hints)))
-        return print('OK: criteria.md written, ready to export')
+        saved = ''
+        if not os.path.exists(os.path.join(names(folder)[2], 'files', 'page.js')):   # never over recorded screens
+            write_draft(folder)
+            saved = '. Save the draft now as SKILL.md section 4 says: %s' % names(folder)[2]
+        return print('OK: criteria.md written, ready to export' + saved)
     work = os.path.join(folder, '_work')
     if not os.path.exists(os.path.join(work, 'data.json')):
         sys.exit('Nothing exported yet: run export.py in the Odoo shell first and look for MOCK-OK')
@@ -384,7 +428,12 @@ def main(folder, only_check):
     write(out, html(mock['title'], read(work, 'app.css'), [
         script('window.MOCK=%s;window.MOCK_ODOO=%s;window.MOCK_PAGE=%s;' % (as_js(mock), as_js(data), as_js(page))),
         script(read(HERE, 'expression.js')), script(read(HERE, 'client.js')), script(read(work, 'app.js')), script(read(HERE, 'client_service.js')), script(read(HERE, 'shell.js'))]))
-    print('OK: %s (%.1f MB). Next: record.py' % (out, os.path.getsize(out) / 1e6))
+    write_draft(folder)
+    slug = os.path.basename(os.path.abspath(folder))
+    write(to_record(folder), '# Only the recording is missing\n\nThis mock is agreed, exported and built. Its screens are not there yet, because the recording has '
+          'not run to its end: the developer copy is still the draft.\n\nTo finish it, use the odoo-create-mock skill, section "Only the recording is missing". Ask nothing again, and do not export or build again. Run:\n\n'
+          '    python3 .claude/skills/odoo-create-mock/scripts/record.py mocks/%s\n\nSteps that were recorded before are kept. This note goes away by itself when the copies are there.\n' % slug)
+    print('OK: built (%.1f MB). Next: record.py' % (os.path.getsize(out) / 1e6))
 
 
 if __name__ == '__main__':

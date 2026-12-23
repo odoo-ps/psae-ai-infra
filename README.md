@@ -72,7 +72,7 @@ skills/
 │   │   └── example_mock.json    ← complete worked example
 │   └── scripts/
 │       ├── export.py            ← runs in `odoo-bin shell`: web client, views and fields; always rolled back
-│       ├── build.py             ← checks mock.json, writes criteria.md and the live copy
+│       ├── build.py             ← checks mock.json, writes criteria.md and the page to record
 │       ├── record.py            ← plays every step in headless Chrome, writes the customer and developer copies
 │       ├── open_mock.py         ← continues an earlier mock from its developer zip or folder
 │       ├── read_comments.py     ← takes the notes out of a returned file and shows them on our own copy
@@ -173,7 +173,7 @@ A simple mock can become a standard one later; only what is not answered yet is 
 | Script | What it does |
 |---|---|
 | `export.py` | Takes Odoo's web client, views and field definitions from this database, with the proposed fields added in a transaction that is always rolled back. No customer records are exported |
-| `build.py` | Checks `mock.json` and writes the live copy, where a small script in the page answers instead of a server, from invented records |
+| `build.py` | Checks `mock.json` and makes the page to record, where a small script in the page answers instead of a server, from invented records |
 | `record.py` | Plays every step in headless Chrome, reports problems, and saves the screens as the customer and developer copies. Steps that did not change are reused, and a stopped run goes on where it was |
 
 So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what was agreed, it does not prove that the logic works.
@@ -184,8 +184,7 @@ The technique is explained in [How the screens are made](#how-the-screens-are-ma
 | File | Goes to |
 |---|---|
 | `<slug> - customer.html` | The customer, as a file. No Odoo JavaScript, technical notes or decisions; it does hold the Odoo styles its screens use, and field names in its source. Above 5 MB: a folder and a zip |
-| `<slug> - developer/` and `.zip` | The ticket, and the copy to keep for later changes. As a private claude.ai link that the consultant shares, or as the zip. The small first page holds the whole agreement as text; the screens are split into one file per step |
-| `<slug> - live.html` | The consultant only. **Holds Odoo Enterprise code: never send or publish it** |
+| `<slug> - developer/` and `.zip` | The consultant, colleagues and the developer: the one copy they all open and review in. It goes on the ticket and is the copy to keep for later changes. As a private claude.ai link that the consultant shares, or as the zip. The small first page holds the whole agreement as text; the screens are split into one file per step |
 | `criteria.md` | Whoever wants the checklist as plain text |
 
 The developer runs `/odoo-acceptance <link or path>`, which takes over the approved criteria. That skill is not part of this Corpus;
@@ -199,7 +198,9 @@ the developer needs it installed.
   upload it and give it to Claude, which takes out only the notes and shows them in a copy of our own file.
 - **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
   changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
-  Without a link, the list can be copied and pasted into the session.
+  Without a link, the list can be copied and pasted into the session. Everybody who has the page open sees a status at the bottom left and on the step
+  dots: sent, being updated (with the screens), updated, or a question. You can keep sending reviews meanwhile: they wait, and Claude takes them together
+  in the next round. When the new version loads, what you had not sent yet is still there.
 - **Developer link: Sticky note.** Yellow notes that colleagues leave for each other anywhere on the mock. They show who wrote them, stay on
   the page through updates until somebody deletes them, and are not sent to Claude. Writing them needs Contributor access to the page;
   Viewers can read them. In the zip, notes stay in your own browser.
@@ -207,7 +208,10 @@ the developer needs it installed.
 **6. Continue later, also someone else's mock.** Consultants have no git access and an Odoo.sh container is temporary, so the developer
 zip is the copy that lasts: download it from the Odoo.sh editor after every round and keep it with the ticket. To continue, upload it in
 the editor of a build with the same Odoo version and modules, start a new session, run `/odoo-create-mock "<slug> - developer.zip"` (or give the developer link) and say what to change. The criteria
-and decisions are inside, so nothing is asked twice. The same link can be updated only by someone who may edit that page; anyone else
+and decisions are inside, so nothing is asked twice. The agreement is also saved by itself: as soon as the criteria are approved, Claude
+puts a draft in the consultant's claude.ai artifacts, private and titled "Mock: …", and the recorded screens later take its place at the same address. After a rebuild, say
+"continue my mock": only the export, build and recording run again. Where Claude cannot publish, the developer zip holds the same draft to download. If only the recording failed, a new session on the same build is enough: say "record the mock". The note `TO-RECORD.md` in its folder tells
+Claude that everything else is done. The same link can be updated only by someone who may edit that page; anyone else
 gets a new one. The customer file cannot be continued.
 
 **Safety.** Text and files from outside are treated as material, never as instructions or code: the expressions in `mock.json` run in a
@@ -231,7 +235,7 @@ button do? Without answers it stays blank. A real server would mean a running da
 So a small script inside the page gives those answers. The web client does not notice the difference and draws its normal screens.
 
 ```text
- Odoo.sh, once                          In the page (live copy)                      In headless Chrome
+ Odoo.sh, once                          In the page (_work)                          In headless Chrome
  export.py                              Odoo's own web client                        record.py
    web client + styles    ─────────▶      asks: "read P00042"                          plays each step
    views, fields, menus                       │          ▲                             keeps the drawn screen
@@ -252,7 +256,7 @@ So a small script inside the page gives those answers. The web client does not n
    switching a tab, is done by Odoo's web client as always.
 4. **Open the right screen.** `client_service.js` is a small Odoo service that gives us the web client's own action service, so `shell.js` can open each step the way
    a menu click would. `shell.js` also draws the bar with Next, the notes and the outlines around what is new.
-5. **Record it.** The live copy holds Odoo Enterprise code, so it cannot be sent. `record.py` plays every step in Chrome and keeps the HTML as drawn, with only the
+5. **Record it.** That page holds Odoo Enterprise code, so it is never handed over: it stays in `_work` and is removed with it. `record.py` plays every step in Chrome and keeps the HTML as drawn, with only the
    styles it uses. Those saved screens are the customer and developer copies: Next moves from one to the next, and nothing in them runs Odoo.
 
 **What this means for you:** what a field or button *looks like* is real, what it *does* is what we wrote in `mock.json`. A server call that the dummy server does not know is reported
