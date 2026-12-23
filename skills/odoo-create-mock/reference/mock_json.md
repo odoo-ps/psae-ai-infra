@@ -1,6 +1,7 @@
 # mock.json
 
-A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sales).
+A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sales). Activities, contacts, filters, names of standard screens, and what can't be shown: [`recipes.md`](recipes.md).
+`context` on a step is passed to its screen, such as `{"search_default_<filter>": 1}`.
 
 ## The agreement
 

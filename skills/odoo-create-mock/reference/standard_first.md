@@ -53,6 +53,6 @@ job: a setting before an app, an app that is installed before a new one. Module 
 A new model says what it replaces and why that was not enough, in `instead_of`. `build.py` refuses it otherwise. "Not found" is only an
 answer after looking in all apps.
 
-**Then have it reviewed** (SKILL.md, section 3), and **settle it with the consultant** in one `AskUserQuestion`, before the criteria. Describe each choice as people will
+**Then have it reviewed** in the background (SKILL.md, section 3), and when it is back **settle it with the consultant** in one `AskUserQuestion`, before the criteria. Describe each choice as people will
 see it: what they open, what they press, and what is extra to build and maintain. The lightest that fits is the recommended one. Record it as a
 `reuse` decision. In the mock, show the standard screens where the work happens.

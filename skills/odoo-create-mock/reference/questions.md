@@ -6,7 +6,7 @@ company" is an answer: it becomes a setting.
 
 ## Start with the business
 
-Ask what is open and would change a criterion.
+Ask what is open and would change a criterion. These questions hold whatever the solution is, so ask them while the design review runs (SKILL.md, section 3).
 
 1. **Problem**: what goes wrong today, who notices, how often?
 2. **Main path**: who starts, what do they do, what do they get at the end?

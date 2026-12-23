@@ -69,6 +69,7 @@ skills/
 │   ├── reference/
 │   │   ├── questions.md         ← the interview: the business first, then twelve areas in depth
 │   │   ├── mock_json.md         ← format of mock.json, and how to fix each reported problem
+│   │   ├── recipes.md           ← what a mock can and can't show, with proven examples
 │   │   └── example_mock.json    ← complete worked example
 │   └── scripts/
 │       ├── export.py            ← runs in `odoo-bin shell`: web client, views and fields; always rolled back
@@ -148,7 +149,7 @@ One **non-pip** dependency: `odoo-create-mock` plays its mocks in a headless **C
 | Skill | What it does |
 |---|---|
 | [`odoo-spreadsheet-report`](skills/odoo-spreadsheet-report/SKILL.md) | Plan and generate an Odoo Spreadsheet (`.osheet.json`) report. Validates by importing the JSON into the chosen DB via `odoo-bin shell` and fixing errors until it loads cleanly. |
-| [`odoo-create-mock`](skills/odoo-create-mock/SKILL.md) | Agree on acceptance criteria one by one, and show them in an interactive mock on real Odoo screens. Replaces the written specification. Details in [How `odoo-create-mock` works](#how-odoo-create-mock-works). |
+| [`odoo-create-mock`](skills/odoo-create-mock/SKILL.md) | Agree on each acceptance criterion, and show them in an interactive mock on real Odoo screens. Replaces the written specification. Details in [How `odoo-create-mock` works](#how-odoo-create-mock-works). |
 | [`odoo-mock-history`](skills/odoo-mock-history/SKILL.md) | Show from a mock's link what was changed, when and by which account, for example when a delivered development is disputed. Only reads. |
 
 Each skill is ≤500 lines (per Anthropic's [skill authoring guidance](https://code.claude.com/docs/en/skills.md#add-supporting-files)) — heavier procedural content lives under `reference/` and loads on demand.
@@ -167,7 +168,7 @@ customer copy shows the flow, the developer copy adds the technical part for the
 If the request looks like an extension of a custom module the customer already has, the skill says so and asks: extend it, or keep it
 separate? An extension is shown on that module's real screens, with a criterion for what must keep working.
 
-**2. Approve the criteria.** Each one is Given / When / Then / Must not, and is accepted, changed or dropped on its own.
+**2. Approve the criteria.** Each one is Given / When / Then / Must not, and is accepted, changed or dropped on its own, four on a screen. To save time, the review of the solution and the install of missing apps run in the background while the consultant answers questions.
 
 **3. Build.** The skill asks before installing missing apps, on a development build only. Then three scripts run:
 

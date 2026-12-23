@@ -121,9 +121,9 @@ database already answers.
    disagree or a sentence can be read in two ways, ask that as its own question, quoting both. Example: the request says "the manager approves
    every order" and a criterion lets small orders through without approval. A situation that a criterion names (such as "if both are exceeded") is
    shown by a step, or its `no_screen` or the hand-over says that it is not.
-4. **Go through them one by one.** One `AskUserQuestion` per criterion with its full text: *Accept* / *Change* / *Drop*. Never offer to accept
-   them all: an approval counts only for a text that was in the question.
-   After a change, show the new wording and ask again. If the consultant says "accept the rest", put the
+4. **Have each one approved, four per screen.** One `AskUserQuestion` with 4 questions, one per criterion (the last screen holds what is left): its id in the header, its full text in the question,
+   and *Accept* / *Change* / *Drop*. Never two criteria in one question, and never offer to accept them all: an approval counts only for a text that was in the question.
+   Keep criteria that belong together on one screen. Collect the changes, go on with the next four, and show all new wordings together at the end, again four per screen. If the consultant says "accept the rest", put the
    full text of the rest in one last question and stop asking.
 5. Write them to `mock.json` with today's date in `approved`. Only the consultant's answers fill `approved`.
 
@@ -134,16 +134,22 @@ request, in all apps, and settle it with the consultant before the criteria. A m
 No custom modules found does not mean that everything is new.
 
 **Have it reviewed before you show it to the consultant**, once per mock. Start one read-only agent (`Agent`, type `Explore`) that has not seen this
-conversation. Tell it to follow `.claude/skills/odoo-create-mock/reference/design_reviewer.md`, and give it only:
+conversation, **in the background** (`run_in_background: true`), and go on at once with the business questions, so that nobody waits for it. Tell it to follow `.claude/skills/odoo-create-mock/reference/design_reviewer.md`, and give it only:
 
 - the request, word for word;
 - the department, with what it may use of Studio;
 - the Odoo version, the source folders (`/home/odoo/src/odoo`, `/home/odoo/src/enterprise`) and the project folder;
 - the proposed solution: for each part, what is standard and what is new, with the `instead_of` of each new model.
 
-Don't give it your doubts, your reasons beyond `instead_of`, or the answer you expect. Wait for it. Check each `MUST` in the file it names: right, then change the
+Don't give it your doubts, your reasons beyond `instead_of`, or the answer you expect.
+
+**While it runs**, ask only what stays true whatever the solution is: "Start with the business" in `questions.md`. Nothing yet about where a field goes, which app is used or what is to be built,
+and don't show the solution as settled. If those answers change the request itself, take that into account when you settle the solution. Out of such questions and no result yet: then wait for it. No background
+here: start it the normal way and wait.
+
+**When it is back**, and before any question that depends on the solution: check each `MUST` in the file it names: right, then change the
 solution; wrong, then keep yours and note why. A `CONSIDER` that is a real choice goes to the consultant. Then settle the solution with the consultant and
-start the questions. Record the review in `design_review`; `build.py` refuses a mock without it. Never write a review that did not take place: if no agent
+go on with the areas. Record the review in `design_review`; `build.py` refuses a mock without it. Never write a review that did not take place: if no agent
 can be started here, say so to the consultant and record that.
 
 **One review per mock, never a second.** Don't send the changed solution back, don't ask the reviewer to confirm, and don't start another one, also not
@@ -154,6 +160,9 @@ unclear goes to the consultant as one question. An answer that is unusable or ne
 Ask everything in plain words: no model names, field types or access groups in a question, or in anything the customer copy shows.
 
 ## 4. Write mock.json
+
+Read [`reference/mock_json.md`](reference/mock_json.md), [`reference/example_mock.json`](reference/example_mock.json) and [`reference/recipes.md`](reference/recipes.md) together, while the design review runs, so that
+you can write as soon as the criteria are approved. `recipes.md` says what a mock can and can't show, also useful for the criteria. Don't read the scripts to learn how the page behaves.
 
 - Start from standard actions and views (`xmlid`), and add only what the solution adds. A new model needs `instead_of`.
 - One step per thing to show, usually 4 to 8. Every criterion is shown by a step, or says why not in `no_screen`.
@@ -220,11 +229,17 @@ A new Odoo.sh build does not have every app. List the installed ones:
 psql -Atc "select name from ir_module_module where state='installed' order by 1"
 ```
 
-If an app in `modules` is missing, ask once, naming the apps: installing them changes this development build, takes a few
-minutes, and is what makes the screens real. On yes: `odoo-bin -i <app,app> --stop-after-init --no-http`. On a **staging or
+**Do this early:** as soon as the solution is settled with the consultant (section 3), not after the criteria. Then the install runs while they answer the rest.
+
+If an app the solution needs is missing, ask once, naming the apps: installing them changes this development build, takes a few
+minutes, and is what makes the screens real. Put it as one question in the next round. On yes, in the background: `odoo-bin -i <app,app> --stop-after-init --no-http`, and go on with the questions.
+One `odoo-bin` at a time: no second install and no export while it runs. When it has ended, look for errors in what it wrote; if it failed, say so before you go on. An app that turns out later to be missing
+or not needed: ask for the missing one the same way, and leave the other one installed and say so. On a **staging or
 production** build, do not install: ask the consultant to use a development build.
 
 ## 6. Export, build, record
+
+The install of section 5 has to be finished first.
 
 ```bash
 MOCK_DIR=mocks/<slug> odoo-bin shell --no-http < .claude/skills/odoo-create-mock/scripts/export.py   # look for MOCK-OK
