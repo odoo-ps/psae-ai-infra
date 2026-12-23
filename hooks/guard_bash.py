@@ -45,7 +45,7 @@ KILLERS = {"kill", "pkill", "killall", "skill", "xkill", "killpg"}
 BROWSERS = re.compile(r"(google-)?chrome(-\w+)*|chromium(-\w+)*|firefox|msedge|microsoft-edge")
 TUNNELS = {"ngrok", "cloudflared", "nc", "ncat", "netcat", "socat", "http-server", "localtunnel", "lt"}
 READERS = {"cat", "head", "tail", "grep", "egrep", "rg", "ls", "wc", "file", "stat", "diff", "sha256sum", "md5sum", "sed", "find", "echo", "test", "["}
-SCRIPTS = re.compile(r"(?:\S*/)?\.claude/skills/odoo-create-mock/scripts/(build|record|find_existing|read_comments|open_mock)\.py")
+SCRIPTS = re.compile(r"(?:\S*/)?\.claude/skills/odoo-create-mock/scripts/(build|record|find_existing|read_comments|open_mock|history)\.py")
 EXPORT = re.compile(r"(?:\S*/)?\.claude/skills/odoo-create-mock/scripts/export\.py")
 OWN = re.compile(r"skills/odoo-create-mock|\.claude/(hooks|settings)")      # what guards and runs without a prompt
 MOCK = re.compile(r"(?:\./|/home/odoo/src/user/)?mocks/(?!\.)[\w.-]+/?")
@@ -156,6 +156,8 @@ def documented(settings, words, redirects):
     if script.group(1) in ("build", "record"):
         known = {"--check"} if script.group(1) == "build" else {"--all", "--clean"}
         return set(flags) <= known and len(values) == 1 and bool(MOCK.fullmatch(values[0]))
+    if script.group(1) == "history":
+        return len(rest) > 1 and bool(MOCK.fullmatch(rest[1]))
     if script.group(1) == "read_comments" and "--into" in rest:
         at = rest.index("--into") + 1
         return at < len(rest) and ".." not in rest[at] and bool(re.match(r"(\./|/home/odoo/src/user/)?mocks/", rest[at]))

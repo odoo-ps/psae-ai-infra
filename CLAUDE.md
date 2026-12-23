@@ -172,6 +172,7 @@ deployable code, so the Guardrail permits them fully:
 | Skill | Loads when | Writes to |
 |---|---|---|
 | `odoo-create-mock` | scoping or showing genuinely new work — agreed acceptance criteria and a click-through mock on real Odoo screens | `mocks/` |
+| `odoo-mock-history` | a disagreement or question about who changed a mock, what and when | nothing: it only reads the mock's link |
 | `odoo-spreadsheet-report` | a KPI / dashboard request answerable over standard models | `spreadsheet_reports/` |
 
 Reach for the Document exit *before* concluding a request must be referred. A

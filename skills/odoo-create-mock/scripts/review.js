@@ -110,12 +110,23 @@ function form() {
     }
     panel.append(make("label", {}, "Comment", note), make("div", { className: "row" }, make("button", { className: "main", textContent: "Add to list", onclick: async () => { keep(); list = list.filter((x) => x !== c); if (says(c)) { list.push(c); } open = null; message = ""; await repaint(); render(); } }), make("button", { textContent: "Cancel", onclick: () => { open = null; render(); } })));
 }
+// ---------------------------------------------------------------- the history of this page: who asked for what, and when
+// One document per account, history/<id>, which only that account can write. Claude adds what it changed, with history.py; the odoo-mock-history skill reads it.
+async function remember(entry) {
+    try {
+        const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]), me = await user?.id(); if (!db || !me) { return false; }
+        const mine = db.collection("history").doc(me), add = { [`p${Date.now().toString(16)}`]: { ...entry, at: new Date().toISOString() } };
+        try { await mine.update(add); } catch (e) { const now = await mine.get(); if (now.exists || now.metadata.fromCache) { throw e; } await mine.set(add); }   // set replaces everything: only when there is surely nothing yet
+        return true;
+    } catch { return false; }
+}
+const UNLOGGED = " It could not be added to the history of this page.";
 async function submit(button) {
-    const entry = reviews?.doc(), { text, n } = pack(entry?.id), about = [...new Set(list.slice(0, n).map((c) => c.step + 1))]; button.disabled = true; button.textContent = "Sending…";
+    const entry = reviews?.doc(), { text, n } = pack(entry?.id), lines = list.slice(0, n).map(line), about = [...new Set(list.slice(0, n).map((c) => c.step + 1))]; button.disabled = true; button.textContent = "Sending…";
     if (!n) { message = "This comment is too long to send. Please shorten it."; return render(); }
     // before sending, and not waited for: everybody sees it at once, and Claude finds it when it starts
     const noted = entry?.set({ state: "sent", steps: about, count: n, at: new Date().toISOString() }).then(() => true, () => false);
-    try { await api.sendToClaude({ anchor: await api.anchorFor(document.body), text }); list = list.slice(n); message = list.length ? "Sent. The rest did not fit in one message: send again." : "Sent. You can go on and send more: Claude takes them after this one. The page reloads by itself when it is updated."; await repaint(); }
+    try { await api.sendToClaude({ anchor: await api.anchorFor(document.body), text }); list = list.slice(n); message = list.length ? "Sent. The rest did not fit in one message: send again." : "Sent. You can go on and send more: Claude takes them after this one. The page reloads by itself when it is updated."; if (!await remember({ kind: "asked", review: entry?.id || "", steps: about, lines })) { message += UNLOGGED; } await repaint(); }
     catch (e) { noted?.then((ok) => ok && entry.delete().catch(() => {})); message = { consent_required: "Not sent: this page needs your permission to comment. Press Send again and allow it.", claude_unavailable: "Not sent: the Claude session is not running. Your changes are kept.", rate_limited: "Not sent: too many messages. Wait a minute and try again.", forbidden: "Not sent: you cannot comment on this page." }[e?.code] || "This may not have been sent. Look in the comments before sending again."; }
     render();
 }
@@ -138,7 +149,7 @@ async function questions() {
             make("div", { className: "row" }, ...about.slice(0, 5).map((n) => make("button", { textContent: n ? `Show step ${n}` : "Show first page", onclick: () => S.go(n - 1) }))),
             make("div", { className: "row" }, ...options.map((o) => make("button", { textContent: o.slice(0, 80), onclick: () => { text.value = answers[r.id] = o; text.focus(); } }))), text,
             make("div", { className: "row" }, send, make("button", { textContent: "Copy", onclick: async (e) => { try { await navigator.clipboard.writeText(replyTo(r, text.value.trim())); e.target.textContent = "Copied"; } catch { why.textContent = "Copying is not allowed here."; } } }),
-                make("button", { textContent: "Close question", title: "Nothing is sent to Claude", onclick: async (e) => { if (e.target.textContent === "Close question") { e.target.textContent = "Close without answer?"; return; } try { await reviews.doc(r.id).set({ ...stored(r), state: "closed", at: new Date().toISOString() }); } catch { why.textContent = "Not closed: you can only read here."; } } })), why);
+                make("button", { textContent: "Close question", title: "Nothing is sent to Claude", onclick: async (e) => { if (e.target.textContent === "Close question") { e.target.textContent = "Close without answer?"; return; } try { await reviews.doc(r.id).set({ ...stored(r), state: "closed", at: new Date().toISOString() }); remember({ kind: "closed", review: r.id, steps: stepsOf([r]), lines: [`Closed without an answer: ${wording(r).slice(0, 500)}`] }); } catch { why.textContent = "Not closed: you can only read here."; } } })), why);
     }), make("div", { className: "row" }, make("button", { textContent: "Hide", onclick: () => { asking = false; render(); } })));
     let can = "off"; try { can = api ? await api.canSendToClaude() : "off"; } catch { /* stays off */ }
     for (const [send, why] of buttons) { send.disabled = can !== "available"; why.textContent = can === "available" ? "" : BLOCKED[can] || "Sending works from the claude.ai link. Here, copy your answer and paste it into Claude."; }
@@ -149,7 +160,7 @@ async function answer(r, text, send, why) {
     send.disabled = true; send.textContent = "Sending…"; const entry = reviews?.doc(r.id);
     // as with a review: noted before it is sent, so that it never overwrites what Claude writes when it starts
     const noted = entry?.set({ ...stored(r), state: "sent", at: new Date().toISOString() }).then(() => true, () => false);
-    try { await api.sendToClaude({ anchor: await api.anchorFor(document.body), text: replyTo(r, text) }); delete answers[r.id]; }
+    try { await api.sendToClaude({ anchor: await api.anchorFor(document.body), text: replyTo(r, text) }); delete answers[r.id]; remember({ kind: "answered", review: r.id, steps: stepsOf([r]), lines: [`Claude asked: ${wording(r).slice(0, 500)}`, `Answer: ${text}`] }); }
     catch (e) { if (await noted) { await entry.set(stored(r)).catch(() => {}); }
         asking = true; await render(); const says = make("p", { textContent: { consent_required: "Not sent: this page needs your permission to comment. Press Send answer again and allow it.", claude_unavailable: "Not sent: the Claude session is not running. Your answer is kept.", rate_limited: "Not sent: too many messages. Wait a minute and try again.", forbidden: "Not sent: you cannot comment on this page." }[e?.code] || "This may not have been sent. Look in the comments before sending again." }); says.setAttribute("role", "alert"); panel.prepend(says); }
 }

@@ -3,7 +3,7 @@ name: odoo-create-mock
 description: Turn a requirement (a description, a text file, a module or an earlier mock) into approved acceptance criteria and an interactive mock made of real Odoo screens. Simple mocks show a customer the flow with business questions only; standard mocks add the technical decisions and open a development ticket. Replaces the written specification.
 when_to_use: Use when a consultant wants to show, scope or specify new Odoo work, says "mock", "prototype", "spec" or "specification", wants to turn a simple mock into a standard one, wants to finish or record a mock that was started earlier (a TO-RECORD.md in mocks/<slug>/), or hands over a mock made in another session. Not for building the module, and not for a small change to an existing one (functional-edits).
 argument-hint: <description, text file, module folder, or an earlier mock (developer zip, link or mocks/<slug>)>
-allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, TodoWrite, Bash(python3 .claude/skills/odoo-create-mock/scripts/build.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/record.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/find_existing.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/read_comments.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/open_mock.py:*)
+allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, TodoWrite, Bash(python3 .claude/skills/odoo-create-mock/scripts/build.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/record.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/find_existing.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/read_comments.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/open_mock.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/history.py:*)
 ---
 
 # Create a mock
@@ -190,9 +190,24 @@ An address keeps the way it was first published where possible. When it changes,
 - **First time, no `links.developer` yet:** publish it as a **new, private** artifact titled `Mock: <title>`, and save its address
   in `mock.json` as `"links": {"developer": …}`. Don't ask; say in one line that the mock is saved privately in their claude.ai artifacts and
   that the screens come at the same address. If they don't want that, leave it out.
+  Then allow Review, sticky notes and the history with `declare_capabilities`, or with the `capabilities` parameter of `Artifact` (once; later versions keep it). The rules let every account write
+  only its own history: `{"comments": {"customAnchors": true}, "db": {"rules": [{"path": "history", "read": "view", "write": "self"}, {"path": "history/{self}", "read": "view", "write": "interact"}]}, "user": {"scopes": ["profile"]}}`.
+  An older page without these rules: declare them before you publish the next version.
+- **After every publish, also of a draft, log it** (below).
 - **The page is still a draft** and the criteria changed: publish the new draft to the same address.
 - **The page has recorded screens:** never publish a draft over it, colleagues may have it open. It changes only when the new screens are recorded.
 - **No publishing tool at all, or it fails:** say which of the two, with the error it gave. The built-in tool needs a claude.ai login (`/login`), not an API key. Go on, and ask the consultant to download `<slug> - developer.zip` now from the Odoo.sh editor. It opens again like a finished one.
+
+**The history.** The page keeps what was changed, when and by which account, from its first day. When the developer and the consultant disagree later, `odoo-mock-history` reads it from the link.
+Reviews and answers log themselves; what **you** publish, you log, each time and right after publishing:
+
+1. `python3 .claude/skills/odoo-create-mock/scripts/history.py mocks/<slug>`, with `--review <id>` for each review it carries out, and `--why "<reason>"` last when it was asked in the conversation
+   (one plain sentence, no names, no customer data). The script finds the changes itself: never write or shorten them yourself. `NOTHING CHANGED`: done.
+2. Store `history-entry.json`, as it is, in the page's data: `merge` into `history/<id>`, where `<id>` is the account of this session (`db_whoami`). Read that document first for its version; a `merge` keeps the
+   entries that are there, so never `set` one that exists.
+3. The same script with `--done`. Only after storing worked: otherwise the next entry would miss this change.
+
+No tool for it, or it fails: say once that this change is not in the history, and go on. `odoo-mock-history` shows such a gap.
 
 ## 5. Install the missing apps
 
@@ -253,9 +268,7 @@ place, and the refusal says what the criterion says. Fix, rebuild, look again.
 ## 8. Hand over
 
 **Developer link.** The draft from section 4 now becomes the mock: publish it to the address in `links.developer`, in the way section 4 describes, and take away files that are no longer in the folder.
-No address yet: publish it as a new, private artifact titled `Mock: <title>`. After the first recording,
-allow Review and sticky notes with `declare_capabilities`, or with the `capabilities` parameter of `Artifact`:
-`{"comments": {"customAnchors": true}, "db": {}, "user": {"scopes": ["profile"]}}` (once; later versions keep it). The consultant
+No address yet: publish it as a new, private artifact titled `Mock: <title>`, with the capabilities of section 4. Log it in the history, as described there. The consultant
 shares it with colleagues with the Share button on the page; you cannot do that. Colleagues who should write sticky notes need
 **Contributor** access; Viewers can only read them. **Always** save the address in `mock.json` as
 `"links": {"developer": …}`, then build and record once more so the zip knows its page too. Publish later revisions to the same
@@ -340,7 +353,7 @@ When a review arrives, read that thread and do everything in it in one go:
 | Comment | What the words ask for |
 
 1. Change `mock.json`, build (export before it only when `views` changed or it says `EXPORT FIRST`), record, and look at the screens it names, not at the others.
-2. Publish the new version to the **same** developer address. The customer gets a new file only when the consultant wants to send
+2. Publish the new version to the **same** developer address, and log it in the history (section 4) with `--review <id>` for each review in this round. The customer gets a new file only when the consultant wants to send
    one, so they never see half-finished work.
 3. Reply in the thread: what changed, and what you did not do and why. Resolve it when everything is done.
 

@@ -27,8 +27,8 @@ psae-ai-infra/
 └── skills/                      ← THE SKILLS, installed onto every branch
     ├── functional-edits/, odoo-python/, odoo-views/,
     │   odoo-tests/, odoo-upgrade/   ← Small Change exit (5 Functional Skills)
-    ├── odoo-create-mock/,
-    │   odoo-spreadsheet-report/     ← Document exit (2 Document Skills)
+    ├── odoo-create-mock/, odoo-mock-history/,
+    │   odoo-spreadsheet-report/     ← Document exit (3 Document Skills)
     └── _shared/                     ← detail below
 ```
 
@@ -76,8 +76,11 @@ skills/
 │       ├── record.py            ← plays every step in headless Chrome, writes the customer and developer copies
 │       ├── open_mock.py         ← continues an earlier mock from its developer zip or folder
 │       ├── read_comments.py     ← takes the notes out of a returned file and shows them on our own copy
+│       ├── history.py           ← finds what changed since the last update, for the history on the page
 │       ├── find_existing.py     ← lists the project's own modules and psae-internal, with the models they touch
 │       └── expression.js, client.js, client_service.js, shell.js, shell.css, review.js, sticky.js  ← go into the page
+├── odoo-mock-history/           ← skill: who changed what in a mock, and when, read from its link
+│   └── SKILL.md
 ├── functional-edits/            ← skill: judge small-vs-refer, then make the smallest edit
 │   └── SKILL.md
 ├── odoo-python/                 ← skill: field / constraint / short compute on an existing model
@@ -126,7 +129,7 @@ ln -s "$(pwd)/skills/_shared/anchors"  ~/.claude/agents
 
 Verify in a Claude Code session:
 
-- `/skills` lists the five Functional Skills (`functional-edits`, `odoo-python`, `odoo-views`, `odoo-tests`, `odoo-upgrade`) and the two Document Skills (`odoo-create-mock`, `odoo-spreadsheet-report`)
+- `/skills` lists the five Functional Skills (`functional-edits`, `odoo-python`, `odoo-views`, `odoo-tests`, `odoo-upgrade`) and the three Document Skills (`odoo-create-mock`, `odoo-mock-history`, `odoo-spreadsheet-report`)
 - `/agents` lists all 17 anchors
 - `/doctor` reports no parse errors
 
@@ -146,6 +149,7 @@ One **non-pip** dependency: `odoo-create-mock` plays its mocks in a headless **C
 |---|---|
 | [`odoo-spreadsheet-report`](skills/odoo-spreadsheet-report/SKILL.md) | Plan and generate an Odoo Spreadsheet (`.osheet.json`) report. Validates by importing the JSON into the chosen DB via `odoo-bin shell` and fixing errors until it loads cleanly. |
 | [`odoo-create-mock`](skills/odoo-create-mock/SKILL.md) | Agree on acceptance criteria one by one, and show them in an interactive mock on real Odoo screens. Replaces the written specification. Details in [How `odoo-create-mock` works](#how-odoo-create-mock-works). |
+| [`odoo-mock-history`](skills/odoo-mock-history/SKILL.md) | Show from a mock's link what was changed, when and by which account, for example when a delivered development is disputed. Only reads. |
 
 Each skill is ≤500 lines (per Anthropic's [skill authoring guidance](https://code.claude.com/docs/en/skills.md#add-supporting-files)) — heavier procedural content lives under `reference/` and loads on demand.
 
@@ -209,6 +213,10 @@ the developer needs it installed.
 - **Developer link: Sticky note.** Yellow notes that colleagues leave for each other anywhere on the mock. They show who wrote them, stay on
   the page through updates until somebody deletes them, and are not sent to Claude. Writing them needs Contributor access to the page;
   Viewers can read them. In the zip, notes stay in your own browser.
+
+**The history.** From the moment the link exists, the page keeps what was changed, when and by which claude.ai account: every review and answer sent from the page, and every update,
+with old and new values that a script finds by comparing the two versions. Nobody has to write it down, and each account can add only to its own part. When there is a
+disagreement, type `/odoo-mock-history <link>` and ask, for example, "what changed after 20 January?". It also says when the page was changed without being logged.
 
 **6. Continue later, also someone else's mock.** Consultants have no git access and an Odoo.sh container is temporary, so the developer
 zip is the copy that lasts: download it from the Odoo.sh editor after every round and keep it with the ticket. To continue, upload it in

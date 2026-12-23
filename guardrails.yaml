@@ -50,6 +50,7 @@ skills:                # a skill may only join the Corpus if it declares a
     - odoo-upgrade
   document:
     - odoo-create-mock            # -> mocks/
+    - odoo-mock-history           # -> nothing, it only reads a mock's page
     - odoo-spreadsheet-report     # -> spreadsheet_reports/
 
 development_branch: "development"   # persist with `odoosh-push`, never `git push`

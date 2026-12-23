@@ -326,9 +326,18 @@ def inside(mock):
     return '<script type="application/json" id="mock-json">%s</script>' % as_js(mock)
 
 
+def mark(mock):
+    """Tells two versions of a mock apart. In the page and in its history, so that a change that was not logged shows."""
+    return hashlib.sha256(json.dumps({k: v for k, v in mock.items() if k != 'links'}, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def mark_tag(mock):
+    return '<meta name="mock-mark" content="%s">' % mark(mock)
+
+
 def write_page(path, mock, page, frames, css):
     """The developer copy as one file, to publish where only one file can be. The agreement and mock.json come before the heavy parts."""
-    text = '<script type="text/markdown" id="agreement">\n%s\n</script>\n%s\n' % (agreement(mock, True).replace('<', '&lt;'), inside(mock))
+    text = mark_tag(mock) + '<script type="text/markdown" id="agreement">\n%s\n</script>\n%s\n' % (agreement(mock, True).replace('<', '&lt;'), inside(mock))
     write(path, html('Mock: ' + mock['title'], css, [
         script('window.MOCK_PAGE=%s;window.MOCK_FRAMES=%s;' % (as_js(page), as_js(frames))),
         *(script(read(HERE, name)) for name in ('shell.js', 'review.js', 'sticky.js'))], RECORDED_CSP, True, True, text))
@@ -353,13 +362,13 @@ def write_folder(folder, mock, page, frames, css, internal):
         text = '<script type="text/markdown" id="agreement">\n%s\n</script>\n' % agreement(mock).replace('<', '&lt;')
     csp = RECORDED_CSP.replace("script-src SCRIPTS", "script-src 'self' file:").replace("style-src", "style-src 'self' file:")
     index = os.path.join(folder, 'index.html')
-    write(index, html(('Mock: ' if internal else '') + mock['title'], None, [text] + ['<script src="files/%s"></script>' % s for s in scripts], csp, internal, True))
+    write(index, html(('Mock: ' if internal else '') + mock['title'], None, [text] + ['<script src="files/%s"></script>' % s for s in scripts], csp, internal, True, mark_tag(mock) if internal else ''))
     return os.path.getsize(index)
 
 
 DRAFT = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Mock: %(title)s</title><meta name="claude:search" content="Agreement for a mock of an Odoo solution: the workflow and the acceptance criteria. Its Odoo screens are not recorded yet.">
-<meta name="generator" content="odoo-create-mock draft"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="odoo-create-mock draft">%(mark)s<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#fff;color:#1f2937;font:16px/1.55 system-ui,sans-serif}header{background:#714b67;color:#fff;padding:36px max(20px,calc(50vw - 480px))}
 h1{margin:0 0 8px;font-size:32px;line-height:1.15}header p{margin:0;max-width:70ch}main{padding:8px max(20px,calc(50vw - 480px)) 48px}.wait{background:#fff4e0;border:1px solid #d9822b;border-radius:6px;padding:12px 16px;margin:24px 0}
 h2{font-size:20px;color:#714b67;margin:32px 0 8px}li{margin:10px 0;overflow-wrap:anywhere}</style></head><body>
@@ -383,7 +392,7 @@ def write_draft(folder):
     os.makedirs(os.path.join(developer, 'files'))
     write(os.path.join(developer, 'files', 'mock.json'), json.dumps(mock, ensure_ascii=False, indent=1))
     values = {
-        **{k: safe(mock.get(k) or v) for k, v in (('title', ''), ('summary', ''), ('version', ''), ('revision', 1), ('approved', 'no'))}, 'agreement': agreement(mock).replace('<', '&lt;'),
+        **{k: safe(mock.get(k) or v) for k, v in (('title', ''), ('summary', ''), ('version', ''), ('revision', 1), ('approved', 'no'))}, 'agreement': agreement(mock).replace('<', '&lt;'), 'mark': mark_tag(mock),
         'criteria': ''.join('<li><b>%s</b> Given %s, when %s, then %s.%s</li>' % (
             *(safe(str(c.get(k, '')).rstrip('.')) for k in ('id', 'given', 'when', 'then')), ' Never: %s.' % safe(str(c['must_not']).rstrip('.')) if c.get('must_not') else '') for c in mock['criteria']),
         'steps': ''.join('<li><b>%s</b> %s</li>' % (safe(s['title']), safe(s['text'])) for s in mock['steps'])}
@@ -460,7 +469,7 @@ def main(folder, only_check):
     if errors:
         sys.exit('NOT READY\n- ' + '\n- '.join(map(one_line, errors)))
     write(os.path.join(folder, 'criteria.md'), criteria_md(mock))
-    write(os.path.join(folder, '.gitignore'), '_work/\nTO-RECORD.md\n*.html\n*.zip\n* - customer/\n* - developer/\n')
+    write(os.path.join(folder, '.gitignore'), '_work/\nTO-RECORD.md\npublished.json\nhistory-entry.json\n*.html\n*.zip\n* - customer/\n* - developer/\n')
     if only_check:
         hints = check_first(mock)
         if hints:

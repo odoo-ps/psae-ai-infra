@@ -61,6 +61,8 @@ if os.path.exists(target):
 os.makedirs(os.path.dirname(target), exist_ok=True)
 with open(target, 'w', encoding='utf-8') as handle:
     json.dump(mock, handle, ensure_ascii=False, indent=1)
+with open(os.path.join('mocks', slug, 'published.json'), 'w', encoding='utf-8') as handle:   # what history.py compares the next version with
+    json.dump(mock, handle, ensure_ascii=False, indent=1)
 link = str((mock.get('links') or {}).get('developer') or '')
 print('OPENED mocks/%s: %s, %s mock, Odoo %s, revision %s, approved %s, %s criteria, %s steps' % (
     slug, quoted(mock['title']), quoted(mock.get('type')), quoted(mock['version']), quoted(mock.get('revision', 1)), quoted(mock.get('approved')),
