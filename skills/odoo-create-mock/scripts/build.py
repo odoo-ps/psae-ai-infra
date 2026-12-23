@@ -123,18 +123,15 @@ def view_errors(number, arch):
 
 
 def check(mock):
-    errors = ['"%s" is missing' % k for k in ('title', 'summary', 'type', 'version', 'apps', 'actions', 'steps', 'criteria') if not mock.get(k)]
+    errors = ['"%s" is missing' % k for k in ('title', 'summary', 'version', 'apps', 'actions', 'steps', 'criteria') if not mock.get(k)]
     if errors:
         return errors
-    if mock['type'] not in ('simple', 'standard'):
-        errors.append('"type" is simple or standard')
-    if mock['type'] == 'standard' and not mock.get('technical'):
-        errors.append('a standard mock needs the "technical" part')
+    if not mock.get('technical'):
+        errors.append('the "technical" part is missing')
     decisions = mock.get('decisions', [])
-    if mock['type'] == 'standard':
-        missing = [a for a in AREAS if a not in {d.get('area') for d in decisions}]
-        if missing:
-            errors.append('not discussed yet: %s. Ask about them, or record a "skip" the consultant agreed to (reference/questions.md)' % ', '.join(missing))
+    missing = [a for a in AREAS if a not in {d.get('area') for d in decisions}]
+    if missing:
+        errors.append('not discussed yet: %s. Ask about them, or record a "skip" the consultant agreed to (reference/questions.md)' % ', '.join(missing))
     errors += ['decision %s: needs question and answer, skip, or open' % n for n, d in enumerate(decisions, 1)
                if not (d.get('question') and d.get('answer') or d.get('skip') or d.get('open'))]
     known, shown = [c['id'] for c in mock['criteria']], set()
@@ -148,7 +145,7 @@ def check(mock):
         errors += ['%s: "%s" is missing' % (criterion['id'], k) for k in ('given', 'when', 'then') if not criterion.get(k)]
         if criterion['id'] not in shown and not criterion.get('no_screen'):
             errors.append('%s is not shown by any step; add it to one, or say why in "no_screen"' % criterion['id'])
-        if mock['type'] == 'standard' and criterion.get('check') not in ('auto', 'flow', 'manual'):
+        if criterion.get('check') not in ('auto', 'flow', 'manual'):
             errors.append('%s: "check" is auto, flow or manual' % criterion['id'])
     if not mock.get('approved'):
         errors.append('"approved" is empty: the consultant has not approved the criteria yet')

@@ -64,8 +64,8 @@ with open(target, 'w', encoding='utf-8') as handle:
 with open(os.path.join('mocks', slug, 'published.json'), 'w', encoding='utf-8') as handle:   # what history.py compares the next version with
     json.dump(mock, handle, ensure_ascii=False, indent=1)
 link = str((mock.get('links') or {}).get('developer') or '')
-print('OPENED mocks/%s: %s, %s mock, Odoo %s, revision %s, approved %s, %s criteria, %s steps' % (
-    slug, quoted(mock['title']), quoted(mock.get('type')), quoted(mock['version']), quoted(mock.get('revision', 1)), quoted(mock.get('approved')),
+print('OPENED mocks/%s: %s, Odoo %s, revision %s, approved %s, %s criteria, %s steps' % (
+    slug, quoted(mock['title']), quoted(mock['version']), quoted(mock.get('revision', 1)), quoted(mock.get('approved')),
     len(mock['criteria']), len(mock['steps'])))
 print('Apps needed: %s' % ', '.join(mock.get('modules', [])))
 print('Developer page: %s' % (link if re.fullmatch(r'https://claude\.ai/[\w./-]+', link) else 'none saved'))

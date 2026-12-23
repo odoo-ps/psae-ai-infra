@@ -1,7 +1,7 @@
 # Standard first
 
 A mock proposes a solution, and the developer builds what it shows. So choose the solution as a good Odoo consultant would, before the
-criteria: every part of the request goes on something Odoo already has, and only what is left over is new. This holds for a simple mock too.
+criteria: every part of the request goes on something Odoo already has, and only what is left over is new.
 
 1. Split the request into parts: who does what, which figures or documents it uses, where it is seen, what is set up, who is told.
 2. For each part, find the app, document or setting that already does it. Look in the source of this version, `/home/odoo/src/odoo` and

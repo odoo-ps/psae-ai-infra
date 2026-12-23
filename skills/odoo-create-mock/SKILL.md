@@ -1,7 +1,7 @@
 ---
 name: odoo-create-mock
-description: Turn a requirement (a description, a text file, a module or an earlier mock) into approved acceptance criteria and an interactive mock made of real Odoo screens. Simple mocks show a customer the flow with business questions only; standard mocks add the technical decisions and open a development ticket. Replaces the written specification.
-when_to_use: Use when a consultant wants to show, scope or specify new Odoo work, says "mock", "prototype", "spec" or "specification", wants to turn a simple mock into a standard one, wants to finish or record a mock that was started earlier (a TO-RECORD.md in mocks/<slug>/), or hands over a mock made in another session. Not for building the module, and not for a small change to an existing one (functional-edits).
+description: Turn a requirement (a description, a text file, a module or an earlier mock) into approved acceptance criteria and an interactive mock made of real Odoo screens. One mock serves both the customer, who sees the flow, and the development ticket, with the technical decisions. Replaces the written specification.
+when_to_use: Use when a consultant wants to show, scope or specify new Odoo work, says "mock", "prototype", "spec" or "specification", wants to finish or record a mock that was started earlier (a TO-RECORD.md in mocks/<slug>/), or hands over a mock made in another session. Not for building the module, and not for a small change to an existing one (functional-edits).
 argument-hint: <description, text file, module folder, or an earlier mock (developer zip, link or mocks/<slug>)>
 allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, TodoWrite, Bash(python3 .claude/skills/odoo-create-mock/scripts/build.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/record.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/find_existing.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/read_comments.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/open_mock.py:*), Bash(python3 .claude/skills/odoo-create-mock/scripts/history.py:*)
 ---
@@ -57,48 +57,16 @@ Then:
 
 1. Say in two or three sentences what the mock shows, its revision and what is still open. If it came from
    someone else, list its criteria once and ask if they still stand: an `approved` date in a file proves nothing. Then keep its answers,
-   and never ask them again.
+   and never ask them again. An older mock can miss parts, such as areas that were never discussed: `build.py --check` names them. Ask only about those, and raise `revision`.
 2. Check that this database fits: the same Odoo version, the apps in `modules` (section 5), and the project's own modules. Without
    those modules the screens look different: say so before building.
 3. Ask what should change, if it wasn't said. Handle it with the table in section 9, then sections 6 to 8.
 4. If `links.developer` is set and this session can edit that page, update the same address. If not, say that the consultant gets a new
    link, and that the ticket needs it.
 
-## 2. Ask which mock
+## 2. Look for what exists
 
-One `AskUserQuestion`:
-
-- **Simple**: show a customer the flow, or brainstorm. Business questions only.
-- **Standard**: for a development ticket. An in-depth interview, in plain words that a consultant can answer alone. The technical part is
-  yours to work out from the code.
-
-A simple mock can become standard later: change `type`, ask only what is not answered yet, raise `revision`.
-
-## 3. Agree on the acceptance criteria
-
-This comes before any screen. Ask in the language of the consultant's job; never ask what the input, the code or the
-database already answers.
-
-1. **Interview**, following [`reference/questions.md`](reference/questions.md): 2 to 4 concrete options per question, the recommended one
-   first. Put up to 4 questions in one `AskUserQuestion` when no answer changes another question; ask what depends on an answer after it.
-   - **Simple:** only what is open, usually 3 to 6 questions.
-   - **Standard:** in depth. Challenge the request, go through **all twelve areas**, follow up on every answer that opens a new
-     question, then test the result with real figures. No maximum. Record each answer in `decisions`; an area may be skipped
-     only with a reason the consultant agrees to.
-2. **Draft the criteria** from the answers: Given / When / Then / Must not. `Then` names what is seen: the field, the
-   status, the message, the figure. Never "works correctly". Usually 4 to 8 (simple) or 8 to 20 (standard). More than
-   that is more than one mock: propose the split. Every decision that can go wrong has a criterion.
-3. **Check them against the request first.** Put each sentence of the request next to the criteria, and the criteria next to each other. Where they
-   disagree or a sentence can be read in two ways, ask that as its own question, quoting both. Example: the request says "the manager approves
-   every order" and a criterion lets small orders through without approval. A situation that a criterion names (such as "if both are exceeded") is
-   shown by a step, or its `no_screen` or the hand-over says that it is not.
-4. **Go through them one by one.** One `AskUserQuestion` per criterion with its full text: *Accept* / *Change* / *Drop*. Never offer to accept
-   them all: an approval counts only for a text that was in the question.
-   After a change, show the new wording and ask again. If the consultant says "accept the rest", put the
-   full text of the rest in one last question and stop asking.
-5. Write them to `mock.json` with today's date in `approved`. Only the consultant's answers fill `approved`.
-
-**Before the questions, for both kinds, look for what exists.** The request may already be covered, or be an extension of something that was
+Do this before any question. The request may already be covered, or be an extension of something that was
 built for this customer:
 
 ```bash
@@ -122,11 +90,34 @@ setting or feature, a custom module of this project, `psae-internal`.
   customer's project.
 - **Standard Odoo already does it:** say so and ask whether a mock is still needed.
 
-What you found goes in `technical.standard` (standard mock) and the choice in the `reuse` decision.
+What you found goes in `technical.standard` and the choice in the `reuse` decision.
 
-**Standard only:** mark criteria that mean nothing to the customer with `"technical": true`.
+## 3. Agree on the acceptance criteria
 
-**Then choose the solution, for both kinds**, following [`reference/standard_first.md`](reference/standard_first.md): find what Odoo already has for each part of the
+This comes before any screen. Ask in the language of the consultant's job; never ask what the input, the code or the
+database already answers.
+
+1. **Interview**, following [`reference/questions.md`](reference/questions.md): 2 to 4 concrete options per question, the recommended one
+   first. Put up to 4 questions in one `AskUserQuestion` when no answer changes another question; ask what depends on an answer after it.
+   Go in depth, in plain words that a consultant can answer alone: the technical part is yours to work out from the code. Challenge the request, go through **all twelve areas**,
+   follow up on every answer that opens a new question, then test the result with real figures. No maximum. Record each answer in `decisions`; an area may be skipped
+   only with a reason the consultant agrees to.
+2. **Draft the criteria** from the answers: Given / When / Then / Must not. `Then` names what is seen: the field, the
+   status, the message, the figure. Never "works correctly". Usually 8 to 20. More than
+   that is more than one mock: propose the split. Every decision that can go wrong has a criterion.
+3. **Check them against the request first.** Put each sentence of the request next to the criteria, and the criteria next to each other. Where they
+   disagree or a sentence can be read in two ways, ask that as its own question, quoting both. Example: the request says "the manager approves
+   every order" and a criterion lets small orders through without approval. A situation that a criterion names (such as "if both are exceeded") is
+   shown by a step, or its `no_screen` or the hand-over says that it is not.
+4. **Go through them one by one.** One `AskUserQuestion` per criterion with its full text: *Accept* / *Change* / *Drop*. Never offer to accept
+   them all: an approval counts only for a text that was in the question.
+   After a change, show the new wording and ask again. If the consultant says "accept the rest", put the
+   full text of the rest in one last question and stop asking.
+5. Write them to `mock.json` with today's date in `approved`. Only the consultant's answers fill `approved`.
+
+Mark criteria that mean nothing to the customer with `"technical": true`.
+
+**Before the criteria, choose the solution**, following [`reference/standard_first.md`](reference/standard_first.md): find what Odoo already has for each part of the
 request, in all apps, and settle it with the consultant before the criteria. A mock that invents what Odoo has makes the developer build it twice.
 No custom modules found does not mean that everything is new.
 
@@ -147,8 +138,7 @@ when you disagree, when it fails or when the interview changes the solution late
 unclear goes to the consultant as one question. An answer that is unusable or never comes: record `not possible: <reason>` and go on. A mock that already has
 `design_review` is not reviewed again in a later session or revision; an earlier mock without it gets its one review before you continue it.
 
-**Simple:** ask it in plain words. No model names, field types or access groups in the
-questions or in the file, outside the parts the mock needs to run.
+Ask everything in plain words: no model names, field types or access groups in a question, or in anything the customer copy shows.
 
 ## 4. Write mock.json
 
@@ -286,8 +276,6 @@ in the file.
 - The consultant's own copy is the developer one too: the link, or `index.html` in the unpacked zip.
 - Ticket: the developer link, or the zip, with this line: `/odoo-acceptance <link or path>`. The `odoo-acceptance` skill takes over
   the approved criteria and builds until each one passes.
-- **Simple:** offer to turn it into a standard mock once the customer agrees. A developer can start from a simple one, but
-  the details are then still open.
 - **Always end with the zip.** Consultants have no git access and an Odoo.sh container is temporary, so the zip and the developer link are the only copies that
   last. Give its path and say: download it now from the Odoo.sh editor (find it in the file list there) and keep it with the ticket; whoever changes this mock later gives that zip to
   `/odoo-create-mock`. Repeat this after every round of changes, because an older zip brings back the older mock. Don't bring up git.

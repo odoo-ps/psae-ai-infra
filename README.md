@@ -67,7 +67,7 @@ skills/
 │   ├── SKILL.md
 │   ├── assets/                  ← Odoo logo and icon for the first page
 │   ├── reference/
-│   │   ├── questions.md         ← the interview: a few business questions (simple), twelve areas in depth (standard)
+│   │   ├── questions.md         ← the interview: the business first, then twelve areas in depth
 │   │   ├── mock_json.md         ← format of mock.json, and how to fix each reported problem
 │   │   └── example_mock.json    ← complete worked example
 │   └── scripts/
@@ -157,18 +157,14 @@ Each skill is ≤500 lines (per Anthropic's [skill authoring guidance](https://c
 
 One skill, one source file (`mocks/<slug>/mock.json`), no specification document.
 
-**1. Choose the mock.** Start from a description, a text file, a module or an earlier mock (its developer zip or link).
+**1. Answer the questions.** Start from a description, a text file, a module or an earlier mock (its developer zip or link).
 
-| | Simple | Standard |
-|---|---|---|
-| For | showing a customer the flow, or a brainstorm | the development ticket |
-| Questions | business only, usually 3 to 6 | in depth, over twelve fixed areas, in words a consultant can answer without a developer. Claude works out the technical part from the code; the build refuses a mock with an area left open |
-| Looks first at | standard Odoo, the project's own custom modules, then `psae-internal` if this branch has it | the same, in depth |
+It looks first at what exists: standard Odoo, the project's own custom modules, then `psae-internal` if this branch has it. The questions go in depth, over twelve fixed areas, in words a
+consultant can answer without a developer. Claude works out the technical part from the code, and the build refuses a mock with an area left out. One mock serves both sides: the
+customer copy shows the flow, the developer copy adds the technical part for the ticket.
 
 If the request looks like an extension of a custom module the customer already has, the skill says so and asks: extend it, or keep it
 separate? An extension is shown on that module's real screens, with a criterion for what must keep working.
-
-A simple mock can become a standard one later; only what is not answered yet is asked then.
 
 **2. Approve the criteria.** Each one is Given / When / Then / Must not, and is accepted, changed or dropped on its own.
 
@@ -387,7 +383,7 @@ Customer asks for something Odoo-shaped.
 │
 ├─ Is the ask "agree on what we will build" or "show me what it'll look like"?
 │  (before development, often before the contract) ─── YES ─► /odoo-create-mock
-│                                                            (simple: for the customer; standard: for the
+│                                                            (one mock, for the customer and for the
 │                                                             development ticket)
 │
 └─ Is the ask "build me a KPI dashboard / report"?
@@ -395,7 +391,7 @@ Customer asks for something Odoo-shaped.
                                                           (plans + validates by importing into the DB)
 ```
 
-**Common chain**: simple mock with the customer → standard mock for the ticket → hand off to the technical consultant, who implements against the criteria.
+**Common chain**: mock agreed with the customer → link or zip on the ticket → hand off to the technical consultant, who implements against the criteria.
 
 The skills don't replace each other — they're stages of the same customer journey, with hand-offs documented in each skill's Output Contract.
 
@@ -405,19 +401,17 @@ For a customer asking for a small custom addon (e.g. "let sales reps pick a lot 
 
 | Step | Skill | Output | Time |
 |---|---|---|---|
-| 1. Show the flow and agree on it | `odoo-create-mock`, simple | `<repo>/mocks/<slug>/<slug> - customer.html` and approved acceptance criteria | the questions, plus a few minutes to build |
-| 2. Go into detail for the ticket | `odoo-create-mock`, standard, on the same mock | the developer link or `<slug> - developer.zip` for the ticket | the detailed questions |
-| 3. Hand off for implementation | *(the technical consultant)* | the addon itself — built by them, outside this Corpus | their estimate |
-| 4. *(If KPI reporting is in scope)* Build a companion dashboard | `odoo-spreadsheet-report` | A `.osheet.json` imported into the DB and verified loadable | 20–40 min |
+| 1. Show the flow and agree on it | `odoo-create-mock` | approved acceptance criteria, `<repo>/mocks/<slug>/<slug> - customer.html` for the customer, and the developer link or `<slug> - developer.zip` for the ticket | the detailed questions, plus a few minutes to build |
+| 2. Hand off for implementation | *(the technical consultant)* | the addon itself — built by them, outside this Corpus | their estimate |
+| 3. *(If KPI reporting is in scope)* Build a companion dashboard | `odoo-spreadsheet-report` | A `.osheet.json` imported into the DB and verified loadable | 20–40 min |
 
 Per-step entry point:
 
-- **Step 1**: type `/odoo-create-mock` with a description, a text file or a module, and choose *Simple*.
-- **Step 2**: type `/odoo-create-mock "<slug> - developer.zip"` (or `mocks/<slug>` in the same session) and choose *Standard*. Only what is not answered yet is asked.
-- **Step 3**: put the developer link or zip in the ticket; the developer runs `/odoo-acceptance <link or path>`. Building the addon is a Major Change — it is the technical consultant's, not yours.
-- **Step 4**: type `/odoo-spreadsheet-report`. The skill asks for the report shape and validates the JSON imports cleanly.
+- **Step 1**: type `/odoo-create-mock` with a description, a text file or a module. After feedback, continue with `/odoo-create-mock "<slug> - developer.zip"` (or `mocks/<slug>` in the same session): only what is not answered yet is asked.
+- **Step 2**: put the developer link or zip in the ticket; the developer runs `/odoo-acceptance <link or path>`. Building the addon is a Major Change — it is the technical consultant's, not yours.
+- **Step 3**: type `/odoo-spreadsheet-report`. The skill asks for the report shape and validates the JSON imports cleanly.
 
-Each skill is independently invokable — you can start at step 3 if an approved mock already exists, or run step 4 standalone if there's no addon to build.
+Each skill is independently invokable — you can start at step 2 if an approved mock already exists, or run step 3 standalone if there's no addon to build.
 
 ## What's in each skill's `samples/` and `reports/`
 

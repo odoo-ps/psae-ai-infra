@@ -4,9 +4,9 @@ Up to 4 questions per `AskUserQuestion` when no answer changes another one, each
 the input, the code, the database or an earlier answer already settles: say what you took from it instead. "Depends on the
 company" is an answer: it becomes a setting.
 
-## Simple mock: business only
+## Start with the business
 
-Ask what is open and would change a criterion, usually 3 to 6 questions.
+Ask what is open and would change a criterion.
 
 1. **Problem**: what goes wrong today, who notices, how often?
 2. **Main path**: who starts, what do they do, what do they get at the end?
@@ -18,11 +18,11 @@ Ask what is open and would change a criterion, usually 3 to 6 questions.
 8. **Success**: what does the customer check to say "yes, this is it"?
 9. **Limits**: what is explicitly not part of this?
 
-## Standard mock: in depth
+## Then go in depth
 
 Every question is one that a **functional consultant can answer** from knowing the customer and Odoo as a user. No developer has to be
 there. In depth means more situations, not more technology. There is no maximum number of questions. The business questions above come
-first (skip the ones a simple mock already answered), then **every area** below. Show where you are in the question's header or first
+first, then **every area** below. Show where you are in the question's header or first
 words ("Access, 4 of 12").
 
 **Ask about what people see and do, and work out the technical side yourself.** Never put these in a question: model, table, stored or
@@ -81,7 +81,7 @@ How to go deep:
 
 **Record** each answer in `decisions` as you go: `{"area", "question", "answer"}`, one or two lines each. An area that does not
 apply gets `{"area", "skip": "reason"}`; the consultant agrees to a skip, you don't decide it alone. The consultant doesn't know: don't
-push, offer to ask the customer or the developer, and record `{"area", "open": "question"}`. `build.py` refuses a standard mock with an area missing.
+push, offer to ask the customer or the developer, and record `{"area", "open": "question"}`. `build.py` refuses a mock with an area missing.
 
 If the consultant wants to stop early, list the areas left, say what each one risks, and record them as `open`.
 

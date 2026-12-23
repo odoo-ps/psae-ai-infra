@@ -7,14 +7,14 @@ A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sal
 | Key | Content |
 |---|---|
 | `title`, `summary`, `solution` | Name, the need in one sentence, the expected solution in one sentence |
-| `type`, `version`, `kind` | `simple` or `standard`; `"19.0"`; `customer module` or `POC` |
+| `version`, `kind` | `"19.0"`; `customer module` or `POC` |
 | `approved`, `revision`, `revisions` | Date the consultant approved, number, list of changes |
-| `criteria` | `id` (AC-001), `given`, `when`, `then`, `must_not`; standard: `check` (`auto`, `flow`, `manual`); `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it |
-| `decisions` | The interview, never in the customer copy: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Standard: every area of [`questions.md`](questions.md) at least once |
+| `criteria` | `id` (AC-001), `given`, `when`, `then`, `must_not`, `check` (`auto`, `flow`, `manual`); `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it |
+| `decisions` | The interview, never in the customer copy: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Every area of [`questions.md`](questions.md) at least once |
 | `design_review` | `{"date", "verdict", "findings": [{"finding", "outcome"}]}`: what the reviewer of [`design_reviewer.md`](design_reviewer.md) said and what you did with it. `verdict`: `good`, `changed`, or `not possible: <reason>`. Never in the customer copy |
 | `links` | Address of the published developer page |
 | `not_applicable`, `out_of_scope` | Lists of short sentences |
-| `technical` | Standard only, never in the customer copy. Lists: `standard`, `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
+| `technical` | Never in the customer copy. Lists: `standard`, `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
 
 ## What the solution adds
 
