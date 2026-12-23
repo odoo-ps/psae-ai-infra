@@ -216,8 +216,11 @@ Reviews and answers log themselves; what **you** publish, you log, each time and
 
 1. `python3 .claude/skills/odoo-create-mock/scripts/history.py mocks/<slug>`, with `--review <id>` for each review it carries out, and `--why "<reason>"` last when it was asked in the conversation
    (one plain sentence, no names, no customer data). The script finds the changes itself: never write or shorten them yourself. `NOTHING CHANGED`: done.
-2. Store `history-entry.json`, as it is, in the page's data: `merge` into `history/<id>`, where `<id>` is the account of this session (`db_whoami`). Read that document first for its version; a `merge` keeps the
-   entries that are there, so never `set` one that exists.
+2. Store `history-entry.json`, as it is, in the document of the account of this session, `history/<id>`. `<id>` is `u_` and 22 characters: never guess it, and never write `me` or an email there; any other id is refused as "no such artifact, collection, or document".
+   - **claude-artifacts connector:** `db_whoami` gives the id. `db_get` that document for its version, then `db_write` with `merge`.
+   - **`Artifact` tool:** it has no `db_whoami` and no `merge`. `read_db` with `list` on the collection `data/users/me`: the answer names the id that `me` stands for.
+     Then `read_db` with `get` on `history` and that id. Nothing there: `write_db` with `set`. Something there: `update` with its version as `if_version`, never `set`, which removes the earlier entries.
+   - Refused, or the id is not named: don't try other ids.
 3. The same script with `--done`. Only after storing worked: otherwise the next entry would miss this change.
 
 No tool for it, or it fails: say once that this change is not in the history, and go on. `odoo-mock-history` shows such a gap.

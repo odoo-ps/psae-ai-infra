@@ -70,7 +70,7 @@ ${dev ? `<h2>For the developer</h2>${list("What exists already", dev.standard)}$
 <aside id="guide" aria-live="polite" hidden></aside>
 <div id="layer"></div><div id="hot"></div><div id="tip" hidden></div>
 <nav><div class="ctl"><button id="prev">Previous</button><button id="next" class="main">Next</button></div>
-<div class="dots"><span class="case"><button data-go="-1" title="First page"></button>${named ? `<i data-go="-1">Start</i>` : ""}</span>${cases.map((c) => `<span class="case">${c.steps.map((i) => `<button data-go="${i}" title="${esc(steps[i].title)}"></button>`).join("")}${c.name ? `<i data-go="${c.steps[0]}">${esc(c.name)}</i>` : ""}</span>`).join("")}</div>
+<div class="dots"><span class="case"><span><button data-go="-1" title="First page"></button></span>${named ? `<i data-go="-1">Start</i>` : ""}</span>${cases.map((c) => `<span class="case"><span>${c.steps.map((i) => `<button data-go="${i}" title="${esc(steps[i].title)}"></button>`).join("")}</span>${c.name ? `<i data-go="${c.steps[0]}">${esc(c.name)}</i>` : ""}</span>`).join("")}</div>
 <label><input type="checkbox" id="guiding" checked> Guide</label><label><input type="checkbox" id="notes" checked> Notes</label><label><input type="checkbox" id="pink" checked> Additions</label></nav>`;
 const $ = (id) => root.getElementById(id);
 const pink = (kind, end, css) => P.additions?.[kind]?.length ? P.additions[kind].map((s) => `html.mock-pink ${s}${end}`).join(",") + `{${css}}` : "";
