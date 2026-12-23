@@ -288,7 +288,7 @@ It removes `_work` (Odoo's code, screenshots and the list of real names used by 
 share, `mock.json` and `criteria.md` stay. `STILL RECORDING`: wait for that run. Then:
 
 - Stop what you started in the background yourself and is still running, such as a watch on the developer page. Nothing else: no other Chrome, no Odoo process.
-- The dummy server needs nothing: it is a script inside the page and is gone when the page is closed. The Odoo shell of the export ends by itself.
+- The stand-in script needs nothing: it is part of the page, not a server, and is gone when the page is closed. The Odoo shell of the export ends by itself.
 - Say what stays: the apps you installed on this build (never uninstall them, that removes data), and files the consultant uploaded, such as zips and returned
   customer files. Those are theirs to delete.
 

@@ -177,7 +177,7 @@ A simple mock can become a standard one later; only what is not answered yet is 
 | `record.py` | Plays every step in headless Chrome, reports problems, and saves the screens as the customer and developer copies. Steps that did not change are reused, and a stopped run goes on where it was |
 
 So the screens are Odoo's own, not drawn. But no Python runs: a mock shows what was agreed, it does not prove that the logic works.
-The technique is explained in [How the screens are made](#how-the-screens-are-made-and-why-there-is-a-dummy-server).
+The technique is explained in [How the screens are made](#how-the-screens-are-made-and-why-there-is-a-stand-in-script).
 
 **4. Hand over.**
 
@@ -224,16 +224,16 @@ fields and buttons of the database that a customer would see. Use a development 
 **Limits.** Lists, kanban boards, forms and popups, in English, on Odoo 17.0 to 20.0. Not yet: pivot, graph, calendar, Gantt,
 dashboards, website, portal, POS and printed documents. The Review link needs a Claude session that can publish artifacts.
 
-### How the screens are made, and why there is a dummy server
+### How the screens are made, and why there is a stand-in script
 
 **The goal** is a mock that looks and reacts exactly like the customer's Odoo version, in one file that opens without a server.
 
 **Why not draw the screens in HTML?** That is a copy by hand: it has to be redone for every version and view, and it drifts from what Odoo really shows.
 Odoo already has the code that draws them, its **web client**: the JavaScript in the browser that turns a view (XML) into a form, list or kanban board.
 
-**Why a dummy server?** The web client cannot draw anything alone. It keeps asking the server: which menus, which view, which fields, which records, what does this
+**Why a stand-in script?** The web client cannot draw anything alone. It keeps asking the server: which menus, which view, which fields, which records, what does this
 button do? Without answers it stays blank. A real server would mean a running database with the module already built, which is what we want to agree on first.
-So a small script inside the page gives those answers. The web client does not notice the difference and draws its normal screens.
+So a small script inside the page gives those answers. It is not a second server: no process and no port, and it is gone when the page is closed. The web client does not notice the difference and draws its normal screens.
 
 ```text
  Odoo.sh, once                          In the page (_work)                          In headless Chrome
@@ -241,7 +241,7 @@ So a small script inside the page gives those answers. The web client does not n
    web client + styles    ─────────▶      asks: "read P00042"                          plays each step
    views, fields, menus                       │          ▲                             keeps the drawn screen
    + the proposed changes                     ▼          │                               │
-   (rolled back)                        client.js, the dummy server                      ▼
+   (rolled back)                        client.js, the stand-in script                   ▼
                                           answers from mock.json                     customer and developer copies:
                                                                                      plain HTML, no Odoo JavaScript
 ```
@@ -260,7 +260,7 @@ So a small script inside the page gives those answers. The web client does not n
 5. **Record it.** That page holds Odoo Enterprise code, so it is never handed over: it stays in `_work` and is removed with it. `record.py` plays every step in Chrome and keeps the HTML as drawn, with only the
    styles it uses. Those saved screens are the customer and developer copies: Next moves from one to the next, and nothing in them runs Odoo.
 
-**What this means for you:** what a field or button *looks like* is real, what it *does* is what we wrote in `mock.json`. A server call that the dummy server does not know is reported
+**What this means for you:** what a field or button *looks like* is real, what it *does* is what we wrote in `mock.json`. A server call that the stand-in script does not know is reported
 under `PROBLEMS` instead of being guessed.
 
 **Chrome on Odoo.sh.** Odoo.sh limits how many threads may run. Chrome then starts only partly and its page never answers, which looks like a slow server. `record.py`
@@ -270,7 +270,7 @@ starts Chrome with fewer processes, and closes it and tries again with other set
 start a server or a browser, to stop processes by hand, to run anything from `mocks/`, to change the skill's scripts or the guardrail, and to call the scripts in another form than `SKILL.md` gives.
 `record.py` ends only a Chrome that a recorder started, known by a folder that only it makes. It is a backstop and not a sandbox: the consultant is still asked for commands that are not on the allow list.
 
-**What is left when it is done.** Nothing keeps running: the dummy server is part of the page, the Odoo shell ends after the export, and Chrome is closed with the recorder, also when that is
+**What is left when it is done.** Nothing keeps running: the stand-in script is part of the page, the Odoo shell ends after the export, and Chrome is closed with the recorder, also when that is
 stopped or killed. A folder that a killed run leaves in `/tmp` is removed by the next run. When the mock is finished, `record.py --clean mocks/<slug>` also removes `_work`, which holds Odoo's code and
 the real names used by the name check. The apps that were installed for the mock stay on the build.
 
