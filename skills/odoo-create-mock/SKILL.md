@@ -163,6 +163,7 @@ Ask everything in plain words: no model names, field types or access groups in a
 
 Read [`reference/mock_json.md`](reference/mock_json.md), [`reference/example_mock.json`](reference/example_mock.json) and [`reference/recipes.md`](reference/recipes.md) together, while the design review runs, so that
 you can write as soon as the criteria are approved. `recipes.md` says what a mock can and can't show, also useful for the criteria. Don't read the scripts to learn how the page behaves.
+Don't write `mock.json` while a question to the consultant is still open: the write can be skipped, and the whole file has to be written again. Ask, wait for the answer, then write.
 
 - Start from standard actions and views (`xmlid`), and add only what the solution adds. A new model needs `instead_of`.
 - One step per thing to show, usually 4 to 8. Every criterion is shown by a step, or says why not in `no_screen`.
