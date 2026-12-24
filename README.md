@@ -168,7 +168,7 @@ customer copy shows the flow, the developer copy adds the technical part for the
 If the request looks like an extension of a custom module the customer already has, the skill says so and asks: extend it, or keep it
 separate? An extension is shown on that module's real screens, with a criterion for what must keep working.
 
-**2. Approve the criteria.** Each one is Given / When / Then / Must not, and is accepted, changed or dropped on its own, four on a screen. To save time, the review of the solution and the install of missing apps run in the background while the consultant answers questions.
+**2. Approve the criteria.** Each one says in which case, what should happen and what should not, and is accepted, changed or dropped on its own, four on a screen. To save time, the review of the solution and the install of missing apps run in the background while the consultant answers questions.
 
 **3. Build.** The skill asks before installing missing apps, on a development build only. Then three scripts run:
 

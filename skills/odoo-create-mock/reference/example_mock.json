@@ -1,7 +1,7 @@
 {
   "title": "Credit limit on quotations",
-  "summary": "Stop quotations that push a customer over its credit limit, unless a sales manager approves them.",
-  "solution": "Check the limit when the quotation is confirmed; a salesperson can ask for approval, a sales manager can grant it.",
+  "summary": "Today Odoo warns the salesperson when a quotation takes a customer over their credit limit, but the salesperson can still confirm it. Customers who owe too much can keep buying on credit. The company wants a sales manager to decide on these quotations. Quotations within the limit must go through as they do today.",
+  "solution": "Odoo checks the limit when somebody confirms a quotation. If the quotation goes over the limit, Odoo refuses it and shows the figures. The salesperson then asks for approval and gives a reason. After a sales manager approves, the salesperson can confirm the quotation. If a line changes after the approval, the salesperson has to ask again.",
   "department": "MMC",
   "kind": "customer module",
   "version": "19.0",
@@ -11,11 +11,11 @@
   "apps": ["sale.sale_menu_root"],
   "user": "Demo User",
   "criteria": [
-    {"id": "AC-001", "given": "a customer within its credit limit", "when": "the salesperson confirms the quotation", "then": "it becomes a sales order", "must_not": "ask for an approval", "check": "auto"},
-    {"id": "AC-002", "given": "a customer whose due amount plus this order is over its limit", "when": "the salesperson confirms the quotation", "then": "it is refused; the message shows the limit, the amount due and this order", "must_not": "change the status of the quotation", "check": "auto"},
-    {"id": "AC-003", "given": "a quotation over the limit", "when": "the salesperson asks for approval with a reason", "then": "Credit Approval shows Waiting and the reason is kept on the quotation", "must_not": "allow an empty reason", "check": "flow"},
-    {"id": "AC-004", "given": "a quotation waiting for approval", "when": "a sales manager approves it", "then": "Credit Approval shows Approved and the quotation can be confirmed", "must_not": "show the Approve button to a salesperson", "check": "auto"},
-    {"id": "AC-005", "given": "an approved quotation", "when": "a salesperson changes a line", "then": "the approval is reset", "check": "auto", "technical": true, "no_screen": "same screen as step 4, covered by a test"}
+    {"id": "AC-01", "in_case": "A customer is within their credit limit. The salesperson confirms the quotation.", "should": "The quotation becomes a sales order.", "should_not": "Odoo asks for an approval.", "check": "auto"},
+    {"id": "AC-02", "in_case": "The amount a customer owes plus this order is over their credit limit. The salesperson confirms the quotation.", "should": "Odoo refuses the quotation. The message shows the limit, the amount due and this order.", "should_not": "The status of the quotation changes.", "check": "auto"},
+    {"id": "AC-03", "in_case": "A quotation is over the limit. The salesperson asks for approval and gives a reason.", "should": "Credit Approval shows Waiting. The quotation shows the reason.", "should_not": "Odoo accepts a request without a reason.", "check": "flow"},
+    {"id": "AC-04", "in_case": "A quotation is waiting for approval. A sales manager approves it.", "should": "Credit Approval shows Approved and the salesperson can confirm the quotation.", "should_not": "A salesperson sees the Approve Credit button.", "check": "auto"},
+    {"id": "AC-05", "in_case": "A sales manager approved a quotation. A salesperson then changes a line.", "should": "Odoo removes the approval.", "should_not": "The salesperson confirms the changed quotation on the old approval.", "check": "auto", "technical": true, "no_screen": "same screen as step 4, covered by a test"}
   ],
   "not_applicable": ["multi-currency: single currency", "volume: orders are confirmed one by one"],
   "out_of_scope": ["Limits per company", "Automatic reminders to the customer"],
@@ -67,15 +67,15 @@
   },
   "records": {
     "res.partner": [
-      {"name": "Al Noor Trading", "x_limit": 20000, "x_due": 2500},
-      {"name": "Bright Homes", "x_limit": 10000, "x_due": 4200}
+      {"name": "Customer A", "x_limit": 20000, "x_due": 2500},
+      {"name": "Customer B", "x_limit": 10000, "x_due": 4200}
     ],
-    "product.product": [{"name": "Office Chair", "list_price": 120}, {"name": "Standing Desk", "list_price": 650}],
+    "product.product": [{"name": "Product A", "list_price": 120}, {"name": "Product B", "list_price": 650}],
     "sale.order": [
-      {"name": "S00031", "partner_id": "Al Noor Trading", "state": "draft", "date_order": "2026-01-12 09:00:00", "create_date": "2026-01-12 09:00:00", "user_id": "Demo User", "payment_term_id": "30 Days", "invoice_status": "no",
-        "order_line": [{"product_id": "Office Chair", "name": "Office Chair", "product_uom_qty": 10, "price_unit": 120, "product_uom_id": "Units"}]},
-      {"name": "S00032", "partner_id": "Bright Homes", "state": "draft", "date_order": "2026-01-14 09:00:00", "create_date": "2026-01-14 09:00:00", "user_id": "Demo User", "payment_term_id": "30 Days", "invoice_status": "no",
-        "order_line": [{"product_id": "Standing Desk", "name": "Standing Desk", "product_uom_qty": 12, "price_unit": 650, "product_uom_id": "Units"}]}
+      {"name": "S00031", "partner_id": "Customer A", "state": "draft", "date_order": "2026-01-12 09:00:00", "create_date": "2026-01-12 09:00:00", "user_id": "Demo User", "payment_term_id": "30 Days", "invoice_status": "no",
+        "order_line": [{"product_id": "Product A", "name": "Product A", "product_uom_qty": 10, "price_unit": 120, "product_uom_id": "Units"}]},
+      {"name": "S00032", "partner_id": "Customer B", "state": "draft", "date_order": "2026-01-14 09:00:00", "create_date": "2026-01-14 09:00:00", "user_id": "Demo User", "payment_term_id": "30 Days", "invoice_status": "no",
+        "order_line": [{"product_id": "Product B", "name": "Product B", "product_uom_qty": 12, "price_unit": 650, "product_uom_id": "Units"}]}
     ]
   },
   "defaults": {"sale.order": {"name": "='S0' + next(4)", "state": "draft", "user_id": "Demo User", "date_order": "=today() + ' 09:00:00'"}, "sale.order.line": {"product_uom_qty": 1, "product_uom_id": "Units", "product_updatable": true, "product_uom_updatable": true}},
@@ -95,21 +95,21 @@
   ],
   "highlight_buttons": ["action_request_credit", "action_approve_credit"],
   "steps": [
-    {"title": "Order within the limit", "text": "Al Noor Trading still has room: Confirm works as usual.",
+    {"title": "The salesperson confirms an order within the limit", "text": "Customer A owes 2,500 and has a credit limit of 20,000. This order adds 1,200, so the salesperson can confirm it.",
       "case": "Within the limit", "who": "Salesperson", "why": "The credit limit only stops an order that goes over it.",
-      "action": "quotations", "record": "S00031", "criteria": ["AC-001"], "do": [{"click": "button:action_confirm", "say": "Press Confirm", "then": "The quotation is now a sales order."}]},
-    {"title": "Order over the limit", "text": "Bright Homes owes 4,200 and this order adds 7,800, over its 10,000 limit.",
-      "case": "Over the limit", "who": "Salesperson", "why": "4,200 + 7,800 = 12,000, which is 2,000 over the limit of 10,000.",
-      "action": "quotations", "record": "S00032", "criteria": ["AC-002"], "do": [{"click": "button:action_confirm", "say": "Press Confirm", "then": "Odoo refuses and shows the exact figures."}]},
-    {"title": "Ask for approval", "text": "The salesperson explains why the order should go through.",
+      "action": "quotations", "record": "S00031", "criteria": ["AC-01"], "do": [{"click": "button:action_confirm", "say": "Press Confirm", "then": "The quotation is now a sales order."}]},
+    {"title": "Odoo refuses an order over the limit", "text": "Customer B owes 4,200 and has a credit limit of 10,000. The salesperson tries to confirm an order of 7,800.",
+      "case": "Over the limit", "who": "Salesperson", "why": "4,200 + 7,800 = 12,000. That is 2,000 over the limit of 10,000.",
+      "action": "quotations", "record": "S00032", "criteria": ["AC-02"], "do": [{"click": "button:action_confirm", "say": "Press Confirm", "then": "Odoo refuses and shows the exact figures."}]},
+    {"title": "The salesperson asks a sales manager to approve the order", "text": "The order goes 2,000 over the limit. The salesperson asks for approval from the quotation and gives a reason.",
       "case": "Over the limit", "who": "Salesperson", "why": "Only a sales manager can let an order go over the limit, and needs to know the reason.",
-      "action": "quotations", "record": "S00032", "criteria": ["AC-003"],
+      "action": "quotations", "record": "S00032", "criteria": ["AC-03"],
       "do": [{"click": "button:action_request_credit", "say": "Press Ask for Approval", "then": "A popup asks for the reason."}, {"fill": "field:x_reason", "say": "Type the reason", "value": "Payment promised this week"}, {"click": "button:action_send", "say": "Press Send Request", "then": "The quotation now waits for a sales manager."}],
       "notes": [{"at": "field:x_credit_approval", "text": "Shows where the approval stands."}]},
-    {"title": "Manager approves", "text": "The sales manager reads the reason and approves.",
+    {"title": "The sales manager approves the order", "text": "The sales manager reads the reason on the quotation and approves the order. After that, the order can be confirmed.",
       "case": "Over the limit", "who": "Sales manager", "why": "Only sales managers can approve an order over the limit.",
-      "action": "quotations", "record": "S00032", "data": [{"model": "sale.order", "record": "S00032", "values": {"x_credit_approval": "waiting", "x_credit_reason": "Payment promised this week"}}], "criteria": ["AC-004"],
-      "do": [{"click": "button:action_approve_credit", "say": "Press Approve Credit", "then": "Approved: the quotation can now be confirmed."}, {"click": "button:action_confirm", "say": "Press Confirm", "then": "The order is confirmed even though it is over the limit."}],
+      "action": "quotations", "record": "S00032", "data": [{"model": "sale.order", "record": "S00032", "values": {"x_credit_approval": "waiting", "x_credit_reason": "Payment promised this week"}}], "criteria": ["AC-04"],
+      "do": [{"click": "button:action_approve_credit", "say": "Press Approve Credit", "then": "Credit Approval shows Approved. The quotation can now be confirmed."}, {"click": "button:action_confirm", "say": "Press Confirm", "then": "The order is confirmed even though it is over the limit."}],
       "notes": [{"at": "button:action_approve_credit", "text": "Only sales managers see this button."}, {"at": "field:x_credit_reason", "text": "Read only, comes from the request.", "technical": true}]}
   ]
 }

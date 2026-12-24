@@ -48,7 +48,7 @@ Answer the question first, in one or two sentences. Then the list, oldest first,
 
 | When | Who | What |
 |---|---|---|
-| 20 Jan 2026, 16:40 | Sara | AC-006: the CEO approves from 400,000 AED (was 250,000). Asked in a review on the page: "limit is too low" |
+| 20 Jan 2026, 16:40 | Sara | AC-06: the CEO approves from 400,000 AED (was 250,000). Asked in a review on the page: "limit is too low" |
 
 - One row for a review and the update that carried it out: **who** is the account that sent the review, not the one whose Claude session applied it.
 - Without a review, **who** is the account of the Claude session that made the change: for `updates`, the page's owner. Say so once: somebody else may have asked for it.

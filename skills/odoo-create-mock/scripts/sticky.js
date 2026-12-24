@@ -127,7 +127,7 @@ function asText() {
         const at = stepOf(d), step = steps[at], did = step && (step.do || []).slice(0, num(d.sub)).map((a) => a.fill ? `fill ${a.fill} with ${quote(a.value)}` : a.pick ? `pick ${quote(a.value)} in ${a.pick}` : `click ${a.click}`), [kind, ...rest] = (d.key || "").split(":"), name = rest.join(":");
         out.push("", `${i + 1}. ${step ? `Step ${at + 1} ${quote(step.title)}` : "First page"}`);
         if (step) { out.push(`   Screen: ${[d.place, d.screen && quote(d.screen), d.tab && `tab ${quote(d.tab)}`].filter(Boolean).join(", ")}${did.length ? `; after: ${did.join(", ")}` : "; before any click"}`); }
-        const about = kind === "criterion" ? `acceptance criterion ${name}: then ${quote(PAGE.criteria.find((c) => c.id === name)?.then)}` : ["field", "button", "column", "tab"].includes(kind) ? `${kind} ${quote(d.label || name)}${kind === "tab" ? "" : ` [${name}]`}` : kind === "text" ? `the text ${quote(d.label || name)}` : "no particular field: a free spot on the screen";
+        const about = kind === "criterion" ? `acceptance criterion ${name}: ${quote(PAGE.criteria.find((c) => c.id === name)?.should)}` : ["field", "button", "column", "tab"].includes(kind) ? `${kind} ${quote(d.label || name)}${kind === "tab" ? "" : ` [${name}]`}` : kind === "text" ? `the text ${quote(d.label || name)}` : "no particular field: a free spot on the screen";
         out.push(`   On: ${about}${d.shows ? `, showing ${quote(d.shows)}` : ""}${d.row ? `, in the row ${quote(d.row)}` : ""}`);
         if (step?.criteria?.length) { out.push(`   Criteria of this step: ${step.criteria.join(", ")}`); }
         out.push(`   Note${d.by || day(d.at) ? ` (${[d.by && quote(d.by), day(d.at)].filter(Boolean).join(", ")})` : ""}: ${quote(d.text)}`);

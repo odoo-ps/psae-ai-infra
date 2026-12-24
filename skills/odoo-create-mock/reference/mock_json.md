@@ -7,16 +7,16 @@ A complete, working file: [`example_mock.json`](example_mock.json) (Odoo 19, Sal
 
 | Key | Content |
 |---|---|
-| `title`, `summary`, `solution` | Name, the need in one sentence, the expected solution in one sentence |
+| `title`, `summary`, `solution` | Name, then two short paragraphs of 3 to 6 sentences that open the first page, also in the customer copy, so in business words. `summary` is the business need: what happens today, why that is a problem, what the company wants. `solution`: what Odoo will do, who does what, and what stays as it is |
 | `department` | `QS` or `MMC`, as picked at the start. Never in the customer copy |
 | `version`, `kind` | `"19.0"`; `customer module`, `POC`, or `no module` when settings and Studio cover everything |
 | `approved`, `revision`, `revisions` | Date the consultant approved, number, list of changes |
-| `criteria` | `id` (AC-001), `given`, `when`, `then`, `must_not`, `check` (`auto`, `flow`, `manual`); `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it |
-| `decisions` | The interview, never in the customer copy: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Every area of [`questions.md`](questions.md) at least once |
+| `criteria` | `id` (AC-01), `in_case` (the situation and what somebody does), `should` (what should happen), `should_not` (what should not happen), each in whole sentences; `check` (`auto`, `flow`, `manual`), not shown on the page; `technical: true` keeps it out of the customer copy; `no_screen`: why no step shows it. Older mocks have `given`, `when`, `then`, `must_not`: they still build, but write new and changed criteria in the new form |
+| `decisions` | The interview, never in the customer copy. Kept in the file and in the text for the developer's Claude; the page shows only what is `open`, under Open questions: `{"area", "question", "answer"}`, `{"area", "skip": "reason"}` or `{"area", "open": "question"}`. Every area of [`questions.md`](questions.md) at least once |
 | `design_review` | `{"date", "verdict", "findings": [{"finding", "outcome"}]}`: what the reviewer of [`design_reviewer.md`](design_reviewer.md) said and what you did with it. `verdict`: `good`, `changed`, or `not possible: <reason>`. Never in the customer copy |
 | `links` | Address of the published developer page |
 | `not_applicable`, `out_of_scope` | Lists of short sentences |
-| `technical` | Never in the customer copy. Lists: `standard`, `studio` (`{"type", "what"}`, type: `approval`, `automation`, and for QS also `field`, `view`, `model`, `report`; an `automation` also has `actions`, a list of what it runs by its name in Odoo, such as `["Update Record", "Create Activity"]`; never `Execute Code` for MMC, and of a combined action every action in it), `why_module` (QS with a module: what Studio can't do), `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
+| `technical` | Never in the customer copy. The page shows `standard`, `access`, `undo` and `questions`; the rest is only in the text for the developer's Claude. Lists: `standard`, `studio` (`{"type", "what"}`, type: `approval`, `automation`, and for QS also `field`, `view`, `model`, `report`; an `automation` also has `actions`, a list of what it runs by its name in Odoo, such as `["Update Record", "Create Activity"]`; never `Execute Code` for MMC, and of a combined action every action in it), `why_module` (QS with a module: what Studio can't do), `fields` (`model`, final `name`, `label`, `type`, `note`), `models`, `access`, `logic`, `undo`, `data`, `questions` |
 
 ## What the solution adds
 

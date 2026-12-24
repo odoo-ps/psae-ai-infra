@@ -70,6 +70,7 @@ Then:
 1. Say in two or three sentences what the mock shows, its revision and what is still open. If it came from
    someone else, list its criteria once and ask if they still stand: an `approved` date in a file proves nothing. Then keep its answers,
    and never ask them again. An older mock can miss parts, such as areas that were never discussed: `build.py --check` names them. Ask only about those, and raise `revision`.
+   Its `summary` and `solution` may be one short sentence each: write them out as `reference/mock_json.md` says. The customer now reads `solution` too, so take technical words out.
 2. Check that this database fits: the same Odoo version, the apps in `modules` (section 5), and the project's own modules. Without
    those modules the screens look different: say so before building.
 3. Ask what should change, if it wasn't said. Handle it with the table in section 9, then sections 6 to 8.
@@ -114,8 +115,8 @@ database already answers.
    Go in depth, in plain words that a consultant can answer alone: the technical part is yours to work out from the code. Challenge the request, go through **all twelve areas**,
    follow up on every answer that opens a new question, then test the result with real figures. No maximum. Record each answer in `decisions`; an area may be skipped
    only with a reason the consultant agrees to.
-2. **Draft the criteria** from the answers: Given / When / Then / Must not. `Then` names what is seen: the field, the
-   status, the message, the figure. Never "works correctly". Usually 8 to 20. More than
+2. **Draft the criteria** from the answers: in this case / what should happen / what should not happen (`in_case`, `should`, `should_not`), numbered AC-01, AC-02 and so on. `should` names what is seen: the field, the
+   status, the message, the figure. Never "works correctly". Word them by [`reference/writing.md`](reference/writing.md) before you show them. Usually 8 to 20. More than
    that is more than one mock: propose the split. Every decision that can go wrong has a criterion.
 3. **Check them against the request first.** Put each sentence of the request next to the criteria, and the criteria next to each other. Where they
    disagree or a sentence can be read in two ways, ask that as its own question, quoting both. Example: the request says "the manager approves
@@ -169,13 +170,15 @@ Don't write `mock.json` while a question to the consultant is still open: the wr
 - One step per thing to show, usually 4 to 8. Every criterion is shown by a step, or says why not in `no_screen`.
 - Show the refusals, not only the happy path. A refusal shows its figures.
 - **Records are invented.** Never copy a name, amount or address from the database, also not from the input if it holds
-  real customer data.
-- `text`, `then`, `who`, `why`, `say` and `notes` are read by the customer: short, business words.
+  real customer data. Customers are Customer A and Customer B, products Product A and Product B, vendors Vendor A, also in titles and texts.
+- **The first page shows each step's `title` and `text` as the workflow**, so they make sense without the screen. The title says who does what ("The salesperson asks finance to approve
+  the order", not "Ask finance"), the text says why and with which figures.
+- `text`, `then`, `who`, `why`, `say` and `notes` are read by the customer: short, business words, following [`reference/writing.md`](reference/writing.md).
 - **The mock explains itself.** Group the steps with `case`, and give every step `who` and `why` and every action `say` (reference/mock_json.md, "The guide").
   They come from the approved criteria, so they are not a new round of questions; they may not add a rule that nobody agreed to.
 
 **Before the first export, check once that everything agreed can be seen.** Read the request again sentence by sentence, then the `decisions` and each part of every
-`then` and `must_not`, and name for each the step and the field, button or message that shows it:
+`should` and `should_not`, and name for each the step and the field, button or message that shows it:
 
 - every case the request names has its own step, not only a line in a list of settings;
 - a result is shown on the record itself: open it and show its new status. A message that says it happened is not enough;

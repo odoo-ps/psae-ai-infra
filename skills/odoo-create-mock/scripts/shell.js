@@ -47,8 +47,7 @@ const kindTarget = (at, el) => at.startsWith("record:") ? el.querySelector("td.o
 const host = document.createElement("div"); host.id = "mock-shell"; document.documentElement.append(host);
 const root = host.attachShadow({ mode: "open" });
 const steps = P.steps, byId = Object.fromEntries((P.criteria || []).map((c) => [c.id, c]));
-const stepOf = (id) => steps.findIndex((s) => (s.criteria || []).includes(id));
-const chip = (id) => byId[id] ? `<button class="chip" data-ac="${esc(id)}" title="${esc(byId[id].then)}">${esc(id)}</button>` : "";
+const chip = (id) => byId[id] ? `<button class="chip" data-ac="${esc(id)}" title="${esc(byId[id].should)}">${esc(id)}</button>` : "";
 const dev = P.technical;
 const named = steps.some((s) => s.case), cases = [];   // steps that belong together: one dot each, under one name. A mock from before the cases has none
 steps.forEach((s, i) => { const last = cases.at(-1), name = named ? s.case || s.title : ""; if (last?.name === name) { last.steps.push(i); } else { cases.push({ name, steps: [i] }); } });
@@ -56,16 +55,15 @@ steps.forEach((s, i) => { const last = cases.at(-1), name = named ? s.case || s.
 const rows = (head, body) => body.length ? `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
 const list = (title, items) => items?.length ? `<h3>${title}</h3><ul>${items.map((i) => `<li>${lines(i)}</li>`).join("")}</ul>` : "";
 root.innerHTML = `<style>${P.css}</style>
-<main id="cover"><header><div class="kicker"><img src="${P.icon}" alt=""> Odoo ${esc(P.version)}${P.internal ? live ? " · Live copy" : " · Developer copy" : ""}</div><img class="logo" src="${P.logo}" alt="Odoo"><h1>${esc(P.title)}</h1><p>${lines(P.summary)}</p></header>
+<main id="cover"><header><div class="kicker"><img src="${P.icon}" alt=""> Odoo ${esc(P.version)}${P.internal ? live ? " · Live copy" : " · Developer copy" : ""}</div><img class="logo" src="${P.logo}" alt="Odoo"><h1>${esc(P.title)}</h1></header>
 <section>
-<div class="callout"><b>Interactive mock.</b> Press <b>Get started</b>, then <b>Next</b>. ${live ? "The screens are real Odoo screens on sample data: you can also type, save and open records. Each step starts again from the sample data." : "On each screen the highlighted spot shows where to click; clicking it, or Next, moves on."}</div>
-<div class="callout"><b>Numbered notes</b> <span class="pin still">1</span> explain part of a screen. Click one to read it. What this solution adds is outlined in <span class="pink">pink</span>. Both can be hidden from the bar below.</div>
-${P.internal && !live ? `<div class="callout"><b>Developer:</b> give Claude this page (its link, folder or zip) with <code>/odoo-acceptance</code>. It takes over the criteria below, already approved, and builds until each one passes.</div><div class="callout"><b>Something to change?</b> Press <b>Review</b> in the bar below, click it on the screen, and send all your changes to Claude at once.</div><div class="callout"><b>A note for a colleague?</b> Press <b>Sticky note</b> and click where it should go. It stays there for everyone who can open this page, and is not sent to Claude.</div>` : ""}${P.internal ? "" : `<div class="callout"><b>Any remarks?</b> Press <b>Sticky note</b> in the bar below, click where it belongs, on a screen or on a line of the acceptance criteria, and write. When you are done, press <b>Save file</b> and send us that file: your notes are inside it.</div>`}
+${P.internal ? "" : `<p class="muted">Any remarks? Press <b>Sticky note</b> in the bar below, click where it belongs and write. Then press <b>Save file</b> and send us that file.</p>`}
+<h2>Business need</h2><p class="lead">${lines(P.summary)}</p>
+<h2>Solution</h2><p class="lead">${lines(P.solution)}</p>
 <h2>Workflow</h2>${rows(["#", "Step", "Shows"], steps.map((s, i) => [`<button class="num" data-go="${i}">${i + 1}</button>`, `<b>${esc(s.title)}</b><br>${lines(s.text)}`, (s.criteria || []).map(chip).join(" ")]))}
-${P.criteria?.length ? `<h2>Acceptance criteria</h2><p class="muted">The solution is accepted when every line below is true.</p>${rows(["ID", "Given", "When", "Then", "Must not", ...(P.internal ? ["Check"] : []), "Step"], P.criteria.map((c) => [`<b id="${esc(c.id)}">${esc(c.id)}</b>`, lines(c.given), lines(c.when), lines(c.then), lines(c.must_not || ""), ...(P.internal ? [esc(c.check || "")] : []), stepOf(c.id) >= 0 ? `<button class="num" data-go="${stepOf(c.id)}">${stepOf(c.id) + 1}</button>` : `<span class="muted">${esc(c.no_screen || "")}</span>`]))}` : ""}
-${list("Not included", P.out_of_scope)}
-${P.decisions?.length ? `<h2>Decisions</h2>${rows(["Area", "Question", "Answer"], P.decisions.map((d) => [esc(d.area), lines(d.question || d.open || ""), d.open ? "<b>Open: settle before building</b>" : d.skip ? `<span class="muted">Not applicable: ${esc(d.skip)}</span>` : lines(d.answer)]))}` : ""}
-${dev ? `<h2>For the developer</h2>${list("What exists already", dev.standard)}${dev.fields?.length ? "<h3>Fields</h3>" + rows(["Model", "Proposed name", "Label", "Type", "Notes"], dev.fields.map((f) => [f.model, `<code>${esc(f.name)}</code>`, esc(f.label), esc(f.type + (f.relation ? ` → ${f.relation}` : "")), lines(f.note || f.help)].map((c, i) => i ? c : `<code>${esc(c)}</code>`))) : ""}${list("New models", dev.models)}${list("Access rights", dev.access)}${list("Logic", dev.logic)}${list("Undo paths", dev.undo)}${list("Existing data", dev.data)}${list("Open questions", dev.questions)}` : ""}
+${P.criteria?.length ? `<h2>Acceptance criteria</h2><p class="muted">The solution is accepted when every case below behaves as described.</p><div class="ac">${rows(["ID", "In this case", "What should happen", "What should not happen"], P.criteria.map((c) => [`<b id="${esc(c.id)}">${esc(c.id)}</b>`, lines(c.in_case), lines(c.should), lines(c.should_not)]))}</div>` : ""}
+${P.out_of_scope?.length ? `<h2>Not included</h2><ul>${P.out_of_scope.map((i) => `<li>${lines(i)}</li>`).join("")}</ul>` : ""}
+${dev ? `<h2>For the developer</h2>${list("What exists already", dev.standard)}${list("Access rights", dev.access)}${list("Undo paths", dev.undo)}${list("Open questions", [...(P.decisions || []).filter((d) => d.open).map((d) => d.open), ...(dev.questions || [])])}` : ""}
 </section></main>
 <aside id="guide" aria-live="polite" hidden></aside>
 <div id="layer"></div><div id="hot"></div><div id="tip" hidden></div>

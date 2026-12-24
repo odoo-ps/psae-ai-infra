@@ -32,7 +32,7 @@ COMBINED = ('execute existing actions', 'multi actions')   # up to 18, from 19
 AREAS = ('reuse', 'rule', 'triggers', 'data', 'screens', 'access', 'undo', 'company', 'volume', 'existing', 'connections', 'unchanged')
 GUIDE = ('case', 'ending', 'who', 'about', 'why')   # of a step: only in the panel beside the screen, never on it
 TOO_BIG = 5e6   # bytes: a customer copy above this becomes a folder, one file per step
-SEARCH = 'Interactive mock of an Odoo solution: a first page with the workflow and the acceptance criteria, then recorded Odoo screens to click through.'
+SEARCH = 'Interactive mock of an Odoo solution: a first page with the business need, the solution, the workflow and the acceptance criteria, then recorded Odoo screens to click through.'
 
 
 def read(*parts):
@@ -165,8 +165,19 @@ def department_errors(mock):
     return errors
 
 
+def wording(criterion):
+    """What a reader sees of a criterion. An older mock has given, when, then and must_not instead."""
+    def sentence(text):
+        text = str(text or '').strip()
+        return text and text[0].upper() + text[1:].rstrip('.') + '.'
+    if any(criterion.get(k) for k in ('in_case', 'should')):
+        return {k: criterion.get(k) or '' for k in ('in_case', 'should', 'should_not')}
+    before = [str(criterion.get(k) or '').strip().rstrip('.') for k in ('given', 'when')]
+    return {'in_case': sentence('Given %s, when %s' % tuple(before)) if all(before) else '', 'should': sentence(criterion.get('then')), 'should_not': sentence(criterion.get('must_not'))}
+
+
 def check(mock):
-    errors = ['"%s" is missing' % k for k in ('title', 'summary', 'version', 'apps', 'actions', 'steps', 'criteria') if not mock.get(k)]
+    errors = ['"%s" is missing' % k for k in ('title', 'summary', 'solution', 'version', 'apps', 'actions', 'steps', 'criteria') if not mock.get(k)]
     if errors:
         return errors
     if not mock.get('technical'):
@@ -186,7 +197,9 @@ def check(mock):
         errors += ['step %s: no criterion %s' % (number, c) for c in step.get('criteria', []) if c not in known]
         errors += ['step %s: "%s" is missing' % (number, k) for k in ('title', 'text') if not step.get(k)]
     for criterion in mock['criteria']:
-        errors += ['%s: "%s" is missing' % (criterion['id'], k) for k in ('given', 'when', 'then') if not criterion.get(k)]
+        errors += ['%s: "%s" is missing' % (criterion['id'], k) for k in ('in_case', 'should') if not wording(criterion)[k]]
+        if not re.fullmatch(r'AC-\d{2,3}', criterion['id']):
+            errors.append('criterion %s: number them AC-01, AC-02 and so on, also in the steps' % one_line(criterion['id']))
         if criterion['id'] not in shown and not criterion.get('no_screen'):
             errors.append('%s is not shown by any step; add it to one, or say why in "no_screen"' % criterion['id'])
         checks = ('flow', 'manual') if mock.get('kind') == 'no module' else ('auto', 'flow', 'manual')
@@ -242,8 +255,8 @@ def criteria_md(mock):
            'Requirement: %s' % mock['summary'], 'Expected solution: %s' % mock.get('solution', 'see the mock'),
            'Out of scope: %s' % ('; '.join(mock.get('out_of_scope', [])) or 'nothing noted'),
            'Revision: %s (approved: %s)' % (mock.get('revision', 1), mock.get('approved') or 'no'), '', '## Checklist',
-           '| ID | Given | When | Then | Must not | Check | Step | Status |', '|----|-------|------|------|----------|-------|------|--------|']
-    out += ['| ' + ' | '.join([c['id'], cell(c['given']), cell(c['when']), cell(c['then']), cell(c.get('must_not')), c.get('check', ''),
+           '| ID | In this case | What should happen | What should not happen | Check | Step | Status |', '|----|----|----|----|-------|------|--------|']
+    out += ['| ' + ' | '.join([c['id'], *map(cell, wording(c).values()), c.get('check', ''),
                                str(steps.get(c['id'], c.get('no_screen', ''))), 'pending']) + ' |' for c in mock['criteria']]
     out += ['', '## Not applicable'] + ['- %s' % n for n in mock.get('not_applicable', [])]
     settled = [d for d in mock.get('decisions', []) if d.get('answer')]
@@ -274,9 +287,7 @@ def page_data(mock, internal):
     """What the page shows. The customer copy never receives the technical parts, rather than hiding them."""
     def keep(item):
         return internal or not item.get('technical')
-    criteria = [dict(c) for c in mock['criteria'] if keep(c)]
-    if not internal:
-        criteria = [{k: v for k, v in c.items() if k in ('id', 'given', 'when', 'then', 'must_not', 'no_screen')} for c in criteria]
+    criteria = [{'id': c['id'], **wording(c)} for c in mock['criteria'] if keep(c)]
     ids = {c['id'] for c in criteria}
     steps = [{'title': s['title'], 'text': s['text'], 'criteria': [c for c in s.get('criteria', []) if c in ids], 'do': s.get('do', []),
               'notes': [{'at': n['at'], 'text': n['text']} for n in s.get('notes', []) if keep(n)], **{k: s[k] for k in GUIDE if s.get(k)}} for s in mock['steps']]
@@ -288,7 +299,7 @@ def page_data(mock, internal):
     if internal:
         for step, source in zip(steps, mock['steps']):
             step.update({k: source[k] for k in ('action', 'record', 'new', 'view', 'data', 'context') if k in source})
-    return {'stamp': int(time.time()), 'title': mock['title'], 'summary': mock['summary'], 'version': mock['version'], 'revision': mock.get('revision', 1), 'internal': internal, 'steps': steps,
+    return {'stamp': int(time.time()), 'title': mock['title'], 'summary': mock['summary'], 'solution': mock['solution'], 'version': mock['version'], 'revision': mock.get('revision', 1), 'internal': internal, 'steps': steps,
             'criteria': criteria, 'out_of_scope': mock.get('out_of_scope', []), 'additions': additions(mock),
             'technical': mock.get('technical') if internal else None, 'decisions': mock.get('decisions') if internal else None, 'css': read(HERE, 'shell.css'),
             'icon': data_uri('odoo-icon.svg', 'image/svg+xml'), 'logo': data_uri('odoo-logo.png', 'image/png')}
@@ -414,14 +425,14 @@ def write_folder(folder, mock, page, frames, css, internal):
 
 
 DRAFT = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Mock: %(title)s</title><meta name="claude:search" content="Agreement for a mock of an Odoo solution: the workflow and the acceptance criteria. Its Odoo screens are not recorded yet.">
+<html lang="en"><head><meta charset="utf-8"><title>Mock: %(title)s</title><meta name="claude:search" content="Agreement for a mock of an Odoo solution: the business need, the solution, the workflow and the acceptance criteria. Its Odoo screens are not recorded yet.">
 <meta name="generator" content="odoo-create-mock draft">%(mark)s<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#fff;color:#1f2937;font:16px/1.55 system-ui,sans-serif}header{background:#714b67;color:#fff;padding:36px max(20px,calc(50vw - 480px))}
-h1{margin:0 0 8px;font-size:32px;line-height:1.15}header p{margin:0;max-width:70ch}main{padding:8px max(20px,calc(50vw - 480px)) 48px}.wait{background:#fff4e0;border:1px solid #d9822b;border-radius:6px;padding:12px 16px;margin:24px 0}
+h1{margin:0 0 8px;font-size:32px;line-height:1.15}main p{max-width:75ch}main{padding:8px max(20px,calc(50vw - 480px)) 48px}.wait{background:#fff4e0;border:1px solid #d9822b;border-radius:6px;padding:12px 16px;margin:24px 0}
 h2{font-size:20px;color:#714b67;margin:32px 0 8px}li{margin:10px 0;overflow-wrap:anywhere}</style></head><body>
-<header><h1>%(title)s</h1><p>%(summary)s</p></header>
+<header><h1>%(title)s</h1></header>
 <main><p class="wait"><b>The screens are not recorded yet.</b> This page keeps what was agreed until they are, and then turns into the mock itself. Revision %(revision)s, approved %(approved)s, Odoo %(version)s.</p>
-<h2>What was agreed</h2><ul>%(criteria)s</ul><h2>Screens it will show</h2><ol>%(steps)s</ol></main>
+<h2>Business need</h2><p>%(summary)s</p><h2>Solution</h2><p>%(solution)s</p><h2>Workflow</h2><ol>%(steps)s</ol><h2>Acceptance criteria</h2><ul>%(criteria)s</ul></main>
 <script type="text/markdown" id="agreement">
 %(agreement)s
 </script></body></html>
@@ -439,9 +450,9 @@ def write_draft(folder):
     os.makedirs(os.path.join(developer, 'files'))
     write(os.path.join(developer, 'files', 'mock.json'), json.dumps(mock, ensure_ascii=False, indent=1))
     values = {
-        **{k: safe(mock.get(k) or v) for k, v in (('title', ''), ('summary', ''), ('version', ''), ('revision', 1), ('approved', 'no'))}, 'agreement': agreement(mock).replace('<', '&lt;'), 'mark': mark_tag(mock),
-        'criteria': ''.join('<li><b>%s</b> Given %s, when %s, then %s.%s</li>' % (
-            *(safe(str(c.get(k, '')).rstrip('.')) for k in ('id', 'given', 'when', 'then')), ' Never: %s.' % safe(str(c['must_not']).rstrip('.')) if c.get('must_not') else '') for c in mock['criteria']),
+        **{k: safe(mock.get(k) or v) for k, v in (('title', ''), ('summary', ''), ('solution', ''), ('version', ''), ('revision', 1), ('approved', 'no'))}, 'agreement': agreement(mock).replace('<', '&lt;'), 'mark': mark_tag(mock),
+        'criteria': ''.join('<li><b>%s</b> %s<br>Should happen: %s%s</li>' % (
+            safe(c['id']), safe(w['in_case']), safe(w['should']), '<br>Should not happen: %s' % safe(w['should_not']) if w['should_not'] else '') for c, w in ((c, wording(c)) for c in mock['criteria'])),
         'steps': ''.join('<li><b>%s</b> %s</li>' % (safe(s['title']), safe(s['text'])) for s in mock['steps'])}
     write(os.path.join(developer, 'index.html'), DRAFT % values)
     write(one_page(folder), (DRAFT % {**values, 'agreement': agreement(mock, True).replace('<', '&lt;')}).replace('</head>', inside(mock) + '</head>', 1))
