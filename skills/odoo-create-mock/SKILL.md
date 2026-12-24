@@ -204,7 +204,7 @@ An address keeps the way it was first published where possible. When it changes,
   in `mock.json` as `"links": {"developer": …}`. Don't ask; say in one line that the mock is saved privately in their claude.ai artifacts and
   that the screens come at the same address. If they don't want that, leave it out.
   Then allow Review, sticky notes and the history with `declare_capabilities`, or with the `capabilities` parameter of `Artifact` (once; later versions keep it). The rules let every account write
-  only its own history: `{"comments": {"customAnchors": true}, "db": {"rules": [{"path": "history", "read": "view", "write": "self"}, {"path": "history/{self}", "read": "view", "write": "interact"}]}, "user": {"scopes": ["profile"]}}`.
+  only its own history, and the owner the updates: `{"comments": {"customAnchors": true}, "db": {"rules": [{"path": "history", "read": "view", "write": "self"}, {"path": "history/{self}", "read": "view", "write": "interact"}, {"path": "updates", "read": "view", "write": "owner"}]}, "user": {"scopes": ["profile"]}}`.
   An older page without these rules: declare them before you publish the next version.
 - **After every publish, also of a draft, log it** (below).
 - **The page is still a draft** and the criteria changed: publish the new draft to the same address.
@@ -216,11 +216,9 @@ Reviews and answers log themselves; what **you** publish, you log, each time and
 
 1. `python3 .claude/skills/odoo-create-mock/scripts/history.py mocks/<slug>`, with `--review <id>` for each review it carries out, and `--why "<reason>"` last when it was asked in the conversation
    (one plain sentence, no names, no customer data). The script finds the changes itself: never write or shorten them yourself. `NOTHING CHANGED`: done.
-2. Store `history-entry.json`, as it is, in the document of the account of this session, `history/<id>`. `<id>` is `u_` and 22 characters: never guess it, and never write `me` or an email there; any other id is refused as "no such artifact, collection, or document".
-   - **claude-artifacts connector:** `db_whoami` gives the id. `db_get` that document for its version, then `db_write` with `merge`.
-   - **`Artifact` tool:** it has no `db_whoami` and no `merge`. `read_db` with `list` on the collection `data/users/me`: the answer names the id that `me` stands for.
-     Then `read_db` with `get` on `history` and that id. Nothing there: `write_db` with `set`. Something there: `update` with its version as `if_version`, never `set`, which removes the earlier entries.
-   - Refused, or the id is not named: don't try other ids.
+2. Store `history-entry.json`, as it is, as a **new** document of the page's data: collection `updates`, with the name of the entry (the one key in the file, `c…`) as its id. `db_write` with `set`, or `Artifact` with
+   `write_db`, `db_op` `set` and the file as `file_path`. It needs no account id: only the owner of the page can write there. Never change or replace a document that is there.
+   Refused, because the page belongs to somebody else: with `db_whoami`, `merge` the entry into `history/<that id>` instead (`db_get` it first for its version). Without that tool, it can't be logged. Don't try other ids.
 3. The same script with `--done`. Only after storing worked: otherwise the next entry would miss this change.
 
 No tool for it, or it fails: say once that this change is not in the history, and go on. `odoo-mock-history` shows such a gap.

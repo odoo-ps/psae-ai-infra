@@ -111,7 +111,7 @@ function form() {
     panel.append(make("label", {}, "Comment", note), make("div", { className: "row" }, make("button", { className: "main", textContent: "Add to list", onclick: async () => { keep(); list = list.filter((x) => x !== c); if (says(c)) { list.push(c); } open = null; message = ""; await repaint(); render(); } }), make("button", { textContent: "Cancel", onclick: () => { open = null; render(); } })));
 }
 // ---------------------------------------------------------------- the history of this page: who asked for what, and when
-// One document per account, history/<id>, which only that account can write. Claude adds what it changed, with history.py; the odoo-mock-history skill reads it.
+// One document per account, history/<id>, which only that account can write. What Claude changed is in the collection updates, from history.py; the odoo-mock-history skill reads both.
 async function remember(entry) {
     try {
         const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]), me = await user?.id(); if (!db || !me) { return false; }
