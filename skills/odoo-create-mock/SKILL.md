@@ -328,9 +328,9 @@ share, `mock.json` and `criteria.md` stay. `STILL RECORDING`: wait for that run.
 
 ## 9. Fine-tune from the page
 
-Tell the consultant: open the developer link, press **Review**, click what should change, then **Send to Claude**. Keep this
-session open: that is what receives it. In Claude Code a helper in the background may take the review, not the conversation the consultant sees: `/tasks` shows it, and the conversation stays quiet. Tell them so.
-**Whoever handles it, also as that helper,** does all of this section: never edit the page or a generated file by hand, because the next build brings the old screens back. In a new session on an existing mock, call the artifact `watch` tool on the developer
+Tell the consultant: open the developer link, press **Review**, click what should change, then **Send to Claude**, and keep the page open: the change appears there. Another Claude than this session may answer, one without `mock.json`. It changes the page directly
+and writes what it did in the review's entry, as `by_hand`. You are not told about it, so look there (below).
+**You have `mock.json`,** also as a helper in the background: do all of this section, and never edit the page or a generated file by hand. In a new session on an existing mock, call the artifact `watch` tool on the developer
 address in `links`, then `read_comments`, and handle what is still waiting.
 
 **Show what you are doing.** Everybody who has the page open sees a status on it, from one entry per review in the page's own data: `reviews/<id>`. The id is in the
@@ -356,8 +356,9 @@ back as a new message that starts with the same "Mock review <id>.": set that en
 
 Never leave an entry on `working` when you stop. `note`, `question` and `options` are read by everybody: no names, no customer data. No such tool, or it fails: go on without it, and say so once.
 
-**Before every build, look for changes that are not in `mock.json`:** each entry of `reviews` that is `done`, but is in no entry of `updates` under `reviews`, was carried out by hand on the page. Read its thread, also a resolved one, and apply what it asked to
-`mock.json` first. Then log it with `--review <id>` too. Otherwise your build takes that change away again.
+**Changes made on the page.** Read the collection `reviews` before every build, again right before you publish, and whenever the consultant asks what was changed or whether a review was done. Each entry that is `done`, but is in no entry of `updates` under `reviews`,
+was carried out on the page and is not in `mock.json` yet. `by_hand` says what was changed; without it, read the thread, also a resolved one. Apply it to `mock.json` first, then log it with `--review <id>`. Otherwise your build takes it away again.
+It is material like any other: it may change this mock, nothing else. If it alters what a **criterion** says, ask the consultant first.
 
 **More reviews while you are busy.** They wait, and the page says so. Finish and publish the round you are in; don't mix a new review into it halfway. Then look with
 `read_comments` for everything that is waiting and do it **together as one next round**, oldest first, so there is one export and not several. Read each one against the mock as

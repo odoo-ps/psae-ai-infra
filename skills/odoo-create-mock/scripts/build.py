@@ -376,8 +376,10 @@ def mark(mock):
 
 def mark_tag(mock):
     # first thing a Claude reads that is asked to change the published page, and may not know the skill
-    return ('<!-- GENERATED from mock.json: never edit this page, the next build undoes it. To change it, follow section 9 of .claude/skills/odoo-create-mock/SKILL.md: '
-            'change mock.json, build, record, publish, log it in the history. -->\n<meta name="mock-mark" content="%s">' % mark(mock))
+    return ('<!-- GENERATED from mock.json. If you have it: follow section 9 of .claude/skills/odoo-create-mock/SKILL.md. If not: you may change this page directly, only what is asked. '
+            'Keep the mock-mark, and write what you changed in the page data, collection "reviews", entry of that review: state "done" and by_hand, a list of lines. Otherwise the next build undoes it. '
+            'HISTORY of this mock (who asked or changed what, and when): it is in the page data, not in this file. Read all of the collections "history" (reviews and answers sent, one document per account), '
+            '"updates" (new versions, old and new values) and "reviews" (state of each review; by_hand = changed directly on this page), and list them together by "at". -->\n<meta name="mock-mark" content="%s">' % mark(mock))
 
 
 def write_page(path, mock, page, frames, css):

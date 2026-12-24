@@ -202,8 +202,9 @@ the developer needs it installed.
   **Copy notes** and paste the text into Claude: every note comes with its step, screen, field or button and the criteria of that step.
   Nothing changes until the consultant decides. **Not sure who a file comes from? Don't open it**, it could have been changed on the way:
   upload it and give it to Claude, which takes out only the notes and shows them in a copy of our own file.
-- **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The open session
-  changes the mock, updates the same link and replies there. A change to what a criterion says is asked first, never just applied.
+- **Developer link: Review.** The consultant clicks what to rename, move, hide or change, then **Send to Claude**. The change
+  appears on the page while you look at it. Another Claude than your open session may do it, one without the project: it changes the page directly and notes there what it did. Your session doesn't show this, but reads those notes
+  when you ask it, and before its next build, so nothing is lost.
   Without a link, the list can be copied and pasted into the session. Everybody who has the page open sees a status at the bottom left and on the step
   dots: sent, being updated (with the screens), or updated. When Claude has a question, an orange **Claude asks** button stays in the bar until you answer or close it: it opens the
   question with an answer box, so you don't have to look for the comment. You can keep sending reviews meanwhile: they wait, and Claude takes them together

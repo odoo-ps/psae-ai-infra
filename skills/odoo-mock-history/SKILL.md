@@ -28,7 +28,7 @@ Every mock page keeps a history from its first day, in its own data, in two coll
    | `before`, `after` | Mark of the mock before and after the change |
 
 3. The names behind the account ids, with `db_profiles` where there is one. No name: write "account …" with the last 6 characters of the id. Never guess.
-4. The mark of the page as it is now: `<meta name="mock-mark" content="…">` at the top of its source. The first 2 lines are enough; if they were saved to a file, search that file.
+4. The mark of the page as it is now: `<meta name="mock-mark" content="…">` at the top of its source. The first 3 lines are enough; if they were saved to a file, search that file.
 
 ## 2. Check that nothing is missing
 
@@ -37,8 +37,8 @@ Put all entries of both collections in one list, by `at`. Then say it clearly, a
 - the `before` of a `changed` entry is not the `after` of the `started` or `changed` entry before it: **something was changed between those two moments without being logged**;
 - the mark of the page is not the last `after`: **the page was changed after the last entry**. What it was is not known; don't guess it.
 
-- a review was sent (`asked`), its entry in the collection `reviews` says `done`, and no `changed` entry has its id under `reviews`: **the page was changed without being logged, and `mock.json` may not have it**. The mark can't show this. The thread of that
-  review, also when resolved, says what was done: usually a helper of Claude Code in the background, not the conversation somebody had open.
+- a review was sent (`asked`), its entry in the collection `reviews` says `done`, and no `changed` entry has its id under `reviews`: **it was changed directly on the page, and `mock.json` does not have it yet**. Put it in the list, at the entry's `at`: `by_hand` says
+  what was changed. Without `by_hand`, the thread of that review, also when resolved, says it. In the session that has the mock, offer to take it over (section 9 of `odoo-create-mock`).
 
 Nothing in either collection: the page is older than this feature. Say so. Its `revisions` list, in the agreement at the top of the page, was written by hand and is all there is.
 
