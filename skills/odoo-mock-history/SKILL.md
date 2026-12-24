@@ -24,21 +24,25 @@ Every mock page keeps a history from its first day, in its own data, in two coll
    | `at`, `revision` | Moment (UTC), revision of the mock |
    | `lines` | What was asked or changed, old value -> new value |
    | `review`, `reviews` | Joins an `asked` entry with the `changed` entry that carried it out |
+   | `name`, `owner` | In `history`: name of the account at that moment, and `true` when it owns the page |
+   | `by`, `name` | In `updates`: account that published, and its name. Often missing |
    | `why` | The reason, when it was given in a conversation with Claude |
    | `before`, `after` | Mark of the mock before and after the change |
 
-3. The names behind the account ids, with `db_profiles` where there is one. No name: write "account …" with the last 6 characters of the id. Never guess.
+3. Who each account is. One person is one name in the whole list:
+   - The name: from `db_profiles` where there is one (look for the tool before you say there is none), else the `name` saved in any entry of that account. No name: "account …" with the last 6 characters of the id. Never guess.
+   - The owner's account, for `updates`: `by`, else the account whose entries in `history` say `owner`, else `db_whoami` when it answers with the role `owner`. Found: use that person's name. Not found: "page owner".
 4. The mark of the page as it is now: `<meta name="mock-mark" content="…">` at the top of its source. The first 3 lines are enough; if they were saved to a file, search that file.
 
 ## 2. Check that nothing is missing
 
-Put all entries of both collections in one list, by `at`. Then say it clearly, above the list, when:
+Put all entries of both collections in one list, by `at`. Then look for these gaps, and say each one you find in one line under the list:
 
 - the `before` of a `changed` entry is not the `after` of the `started` or `changed` entry before it: **something was changed between those two moments without being logged**;
 - the mark of the page is not the last `after`: **the page was changed after the last entry**. What it was is not known; don't guess it.
 
 - a review was sent (`asked`), its entry in the collection `reviews` says `done`, and no `changed` entry has its id under `reviews`: **it was changed directly on the page, and `mock.json` does not have it yet**. Put it in the list, at the entry's `at`: `by_hand` says
-  what was changed. Without `by_hand`, the thread of that review, also when resolved, says it. In the session that has the mock, offer to take it over (section 9 of `odoo-create-mock`).
+  what was changed. Without `by_hand`, the thread of that review, also when resolved, says it. End with the offer from section 3.
 
 Nothing in either collection: the page is older than this feature. Say so. Its `revisions` list, in the agreement at the top of the page, was written by hand and is all there is.
 
@@ -50,10 +54,14 @@ Answer the question first, in one or two sentences. Then the list, oldest first,
 |---|---|---|
 | 20 Jan 2026, 16:40 | Sara | AC-06: the CEO approves from 400,000 AED (was 250,000). Asked in a review on the page: "limit is too low" |
 
-- One row for a review and the update that carried it out: **who** is the account that sent the review, not the one whose Claude session applied it.
-- Without a review, **who** is the account of the Claude session that made the change: for `updates`, the page's owner. Say so once: somebody else may have asked for it.
+- One row for a review and what carried it out, an update or a change on the page: **who** is the person who sent the review. Never a row for "Claude" or "another Claude".
+- A "Not changed: …" line in `by_hand` goes in the same row: "Step 5 still shows it".
+- Without a review, **who** is the page's owner. Only when the question is who asked for that change, say that somebody else may have.
 - Dates in the reader's own time zone, and name it.
 - Business changes first (criteria, decisions, scope), then fields and screens. Join guide texts and sample data in one line.
+- Nothing else around the list: no account ids next to a name, no marks, no collections, and nothing about what is not in the history unless they ask.
+- A review that was changed on the page and is not in `mock.json` yet: the last line is "The change of <time> is on the page but not in `mock.json` yet. Should I take it over?" when this session has the mock (then section 9 of `odoo-create-mock`, after a yes).
+  Without the mock, say instead that the session that has it must take it over before its next build.
 
 **"Was this agreed when it was delivered?"** Ask for the date of the delivery, or the revision that was built, if you don't have it. Then sort what is in dispute:
 

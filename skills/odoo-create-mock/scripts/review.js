@@ -64,7 +64,7 @@ const stepName = (i) => i < 0 ? "First page" : `Step ${i + 1} "${steps[i].title}
 const line = (c) => `${stepName(c.step)}, ${c.place}, ${c.key} "${c.label}": ${says(c)}`;
 const size = (text) => new TextEncoder().encode(text).length;
 // Claude Code may give a comment to a helper in the background that never saw the skill: without this it changes the published page, and the next build undoes that
-const HOW = 'If you have the mock.json of this mock: follow section 9 of .claude/skills/odoo-create-mock/SKILL.md. If not: change this page directly, only what is asked, and keep the rest, also the mock-mark. When it is live, update the entry of this review in the page data, collection "reviews": keep its fields, set state "done", at (now, ISO), and by_hand: a list with one line for each thing you changed. The session that has mock.json reads that and takes it over.';
+const HOW = 'If you have the mock.json of this mock: follow section 9 of .claude/skills/odoo-create-mock/SKILL.md. If not: change this page directly, only what is asked, and keep the rest, also the mock-mark. When it is live, update the entry of this review in the page data, collection "reviews": keep its fields, set state "done", at (now, ISO), and by_hand: a list with one line for each thing you changed. If other steps still show the same field, button or column, leave them, but add a line "Not changed: ..." that names those steps, and say it in your reply. The session that has mock.json reads that and takes it over.';
 function pack(ref) { let text = `Mock review${ref ? ` ${ref}` : ""}. ${HOW}\nPlease apply these changes to the mock and update this page:`, n = 0; for (const c of list) { const more = `\n${n + 1}. ${line(c)}`; if (size(text + more) > LIMIT) { break; } text += more; n++; } return { text, n }; }
 
 // ---------------------------------------------------------------- panel
@@ -119,7 +119,9 @@ function form() {
 async function remember(entry) {
     try {
         const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]), me = await user?.id(); if (!db || !me) { return false; }
-        const mine = db.collection("history").doc(me), add = { [`p${Date.now().toString(16)}`]: { ...entry, at: new Date().toISOString() } };
+        const mine = db.collection("history").doc(me), who = await user.me?.();
+        // the name as it was then, for a session that cannot look it up; owner joins this account with the entries in updates
+        const add = { [`p${Date.now().toString(16)}`]: { ...entry, name: who?.name || "", owner: !!who?.isOwner, at: new Date().toISOString() } };
         try { await mine.update(add); } catch (e) { const now = await mine.get(); if (now.exists || now.metadata.fromCache) { throw e; } await mine.set(add); }   // set replaces everything: only when there is surely nothing yet
         return true;
     } catch { return false; }

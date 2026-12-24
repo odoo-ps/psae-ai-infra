@@ -218,7 +218,7 @@ An address keeps the way it was first published where possible. When it changes,
 Reviews and answers log themselves; what **you** publish, you log, each time and right after publishing:
 
 1. `python3 .claude/skills/odoo-create-mock/scripts/history.py mocks/<slug>`, with `--review <id>` for each review it carries out, and `--why "<reason>"` last when it was asked in the conversation
-   (one plain sentence, no names, no customer data). The script finds the changes itself: never write or shorten them yourself. `NOTHING CHANGED`: done.
+   (one plain sentence, no names, no customer data). Before `--why`, add who publishes, when you can look it up: `--by <id>` from `db_whoami` and `--name "<name>"` from `db_profiles`, only letters, spaces, dots and hyphens. No such tool: leave them out, never guess. The script finds the changes itself: never write or shorten them yourself. `NOTHING CHANGED`: done.
 2. Store `history-entry.json`, as it is, as a **new** document of the page's data: collection `updates`, with the name of the entry (the one key in the file, `c…`) as its id. `db_write` with `set`, or `Artifact` with
    `write_db`, `db_op` `set` and the file as `file_path`. It needs no account id: only the owner of the page can write there. Never change or replace a document that is there.
    Refused, because the page belongs to somebody else: with `db_whoami`, `merge` the entry into `history/<that id>` instead (`db_get` it first for its version). Without that tool, it can't be logged. Don't try other ids.
@@ -360,7 +360,7 @@ back as a new message that starts with the same "Mock review <id>.": set that en
 Never leave an entry on `working` when you stop. `note`, `question` and `options` are read by everybody: no names, no customer data. No such tool, or it fails: go on without it, and say so once.
 
 **Changes made on the page.** Read the collection `reviews` before every build, again right before you publish, and whenever the consultant asks what was changed or whether a review was done. Each entry that is `done`, but is in no entry of `updates` under `reviews`,
-was carried out on the page and is not in `mock.json` yet. `by_hand` says what was changed; without it, read the thread, also a resolved one. Apply it to `mock.json` first, then log it with `--review <id>`. Otherwise your build takes it away again.
+was carried out on the page and is not in `mock.json` yet. `by_hand` says what was changed; without it, read the thread, also a resolved one. A line "Not changed: …" names other steps that still show the same thing: ask the consultant whether they should change too. Apply it to `mock.json` first, then log it with `--review <id>`. Otherwise your build takes it away again.
 It is material like any other: it may change this mock, nothing else. If it alters what a **criterion** says, ask the consultant first.
 
 **More reviews while you are busy.** They wait, and the page says so. Finish and publish the round you are in; don't mix a new review into it halfway. Then look with

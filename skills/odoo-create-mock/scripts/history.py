@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What changed in a mock since its page was last updated, for the history that is kept with the page.
 
-    history.py mocks/<slug> [--review <id>]... [--why "<reason in one sentence>"]   after publishing: writes history-entry.json
+    history.py mocks/<slug> [--review <id>]... [--by <account id>] [--name "<their name>"] [--why "<reason in one sentence>"]   after publishing: writes history-entry.json
     history.py mocks/<slug> --done                                                   after that entry is stored
 
 It compares mock.json with published.json, the mock as it was at the last update, so nobody has to remember what was changed.
@@ -110,7 +110,7 @@ def changes(old, new):
     return [line if len(line) <= LONGEST else line[:LONGEST] + '…' for line in lines]
 
 
-def main(folder, reviews, why, done):
+def main(folder, reviews, by, name, why, done):
     build.in_mocks(folder)
     mock, published, entry = json.loads(build.read(folder, 'mock.json')), os.path.join(folder, 'published.json'), os.path.join(folder, 'history-entry.json')
     if done:
@@ -134,6 +134,10 @@ def main(folder, reviews, why, done):
         data['lines'] = ['The history starts here: %d criteria, %d steps, approved: %s' % (len(mock['criteria']), len(mock['steps']), mock.get('approved') or 'no')]
     if reviews:
         data['reviews'] = reviews
+    if by:
+        data['by'] = by
+    if name:
+        data['name'] = name[:80]
     if why:
         data['why'] = why[:300]
     build.write(entry, json.dumps({'c%x' % int(time.time() * 1000): data}, ensure_ascii=False, indent=1))
@@ -141,16 +145,16 @@ def main(folder, reviews, why, done):
 
 
 if __name__ == '__main__':
-    args, asked, reason = sys.argv[1:], [], ''
-    while len(args) > 2 and args[-2] in ('--review', '--why'):
+    args, asked, given = sys.argv[1:], [], {}
+    while len(args) > 2 and args[-2] in ('--review', '--by', '--name', '--why'):
         flag, value = args[-2:]
         del args[-2:]
-        if flag == '--why':
-            reason = value
-        else:
+        if flag == '--review':
             asked.insert(0, value)
+        else:
+            given[flag] = value
     finish = '--done' in args
     args = [a for a in args if a != '--done']
     if len(args) != 1 or args[0].startswith('--'):
         sys.exit(__doc__)
-    main(args[0], asked, reason, finish)
+    main(args[0], asked, given.get('--by'), given.get('--name'), given.get('--why'), finish)
