@@ -375,7 +375,9 @@ def mark(mock):
 
 
 def mark_tag(mock):
-    return '<meta name="mock-mark" content="%s">' % mark(mock)
+    # first thing a Claude reads that is asked to change the published page, and may not know the skill
+    return ('<!-- GENERATED from mock.json: never edit this page, the next build undoes it. To change it, follow section 9 of .claude/skills/odoo-create-mock/SKILL.md: '
+            'change mock.json, build, record, publish, log it in the history. -->\n<meta name="mock-mark" content="%s">' % mark(mock))
 
 
 def write_page(path, mock, page, frames, css):

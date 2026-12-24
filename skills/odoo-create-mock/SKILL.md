@@ -329,7 +329,8 @@ share, `mock.json` and `criteria.md` stay. `STILL RECORDING`: wait for that run.
 ## 9. Fine-tune from the page
 
 Tell the consultant: open the developer link, press **Review**, click what should change, then **Send to Claude**. Keep this
-session open: that is what receives it. In a new session on an existing mock, call the artifact `watch` tool on the developer
+session open: that is what receives it. In Claude Code a helper in the background may take the review, not the conversation the consultant sees: `/tasks` shows it, and the conversation stays quiet. Tell them so.
+**Whoever handles it, also as that helper,** does all of this section: never edit the page or a generated file by hand, because the next build brings the old screens back. In a new session on an existing mock, call the artifact `watch` tool on the developer
 address in `links`, then `read_comments`, and handle what is still waiting.
 
 **Show what you are doing.** Everybody who has the page open sees a status on it, from one entry per review in the page's own data: `reviews/<id>`. The id is in the
@@ -354,6 +355,9 @@ that stays until somebody answers or closes it:
 back as a new message that starts with the same "Mock review <id>.": set that entry to `working`, do it, and resolve both threads. `closed`: nobody has to answer any more, leave that part as it was.
 
 Never leave an entry on `working` when you stop. `note`, `question` and `options` are read by everybody: no names, no customer data. No such tool, or it fails: go on without it, and say so once.
+
+**Before every build, look for changes that are not in `mock.json`:** each entry of `reviews` that is `done`, but is in no entry of `updates` under `reviews`, was carried out by hand on the page. Read its thread, also a resolved one, and apply what it asked to
+`mock.json` first. Then log it with `--review <id>` too. Otherwise your build takes that change away again.
 
 **More reviews while you are busy.** They wait, and the page says so. Finish and publish the round you are in; don't mix a new review into it halfway. Then look with
 `read_comments` for everything that is waiting and do it **together as one next round**, oldest first, so there is one export and not several. Read each one against the mock as

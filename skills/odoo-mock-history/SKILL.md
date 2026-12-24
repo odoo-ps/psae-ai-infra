@@ -37,6 +37,9 @@ Put all entries of both collections in one list, by `at`. Then say it clearly, a
 - the `before` of a `changed` entry is not the `after` of the `started` or `changed` entry before it: **something was changed between those two moments without being logged**;
 - the mark of the page is not the last `after`: **the page was changed after the last entry**. What it was is not known; don't guess it.
 
+- a review was sent (`asked`), its entry in the collection `reviews` says `done`, and no `changed` entry has its id under `reviews`: **the page was changed without being logged, and `mock.json` may not have it**. The mark can't show this. The thread of that
+  review, also when resolved, says what was done: usually a helper of Claude Code in the background, not the conversation somebody had open.
+
 Nothing in either collection: the page is older than this feature. Say so. Its `revisions` list, in the agreement at the top of the page, was written by hand and is all there is.
 
 ## 3. Show

@@ -63,20 +63,24 @@ const says = (c) => [c.name && `rename to "${c.name}"`, c.move && `move ${c.move
 const stepName = (i) => i < 0 ? "First page" : `Step ${i + 1} "${steps[i].title}"`;
 const line = (c) => `${stepName(c.step)}, ${c.place}, ${c.key} "${c.label}": ${says(c)}`;
 const size = (text) => new TextEncoder().encode(text).length;
-function pack(ref) { let text = `Mock review${ref ? ` ${ref}` : ""}. Please apply these changes to the mock and update this page:`, n = 0; for (const c of list) { const more = `\n${n + 1}. ${line(c)}`; if (size(text + more) > LIMIT) { break; } text += more; n++; } return { text, n }; }
+// Claude Code may give a comment to a helper in the background that never saw the skill: without this it changes the published page, and the next build undoes that
+const HOW = "This page is generated: never edit it. Follow section 9 of .claude/skills/odoo-create-mock/SKILL.md: change mock.json, build, record, publish, and log it in the history.";
+function pack(ref) { let text = `Mock review${ref ? ` ${ref}` : ""}. ${HOW}\nPlease apply these changes to the mock and update this page:`, n = 0; for (const c of list) { const more = `\n${n + 1}. ${line(c)}`; if (size(text + more) > LIMIT) { break; } text += more; n++; } return { text, n }; }
 
 // ---------------------------------------------------------------- panel
 const style = document.createElement("style"); style.textContent = `#review{position:fixed;right:16px;bottom:80px;width:340px;max-height:calc(100vh - 110px);overflow:auto;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 10px 30px #0003;padding:14px;font-size:14px;z-index:2147482006}
 #review[hidden]{display:none}#review h3{margin:0 0 8px;font-size:15px}#review label{display:block;margin:10px 0 0;font-weight:600;font-size:13px}#review input,#review select,#review textarea{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:7px;border:1px solid #cbd5e1;border-radius:4px;font:inherit;font-weight:400;background:#fff;color:inherit}
 #review .row{display:flex;gap:8px;margin-top:12px;align-items:center}#review button{padding:7px 12px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}#review button.main{background:#714b67;border-color:#714b67;color:#fff}#review button:disabled{opacity:.5;cursor:default}
-#review ol{margin:8px 0;padding-left:20px}#review li{margin:6px 0}#review li button{padding:1px 7px;font-size:12px}#review .muted{color:#6b7280;font-size:13px}#review .ask+.ask{margin-top:16px;padding-top:12px;border-top:1px solid #d1d5db}#review .ask p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}#review .ask .row{flex-wrap:wrap}#asks{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}#asks[hidden]{display:none}#news button{flex:none;padding:5px 10px;border:1px solid #d9822b;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}#news button[hidden]{display:none}.dots button.said{background:#d9822b!important;box-shadow:0 0 0 3px #d9822b44}nav button.on{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}
+#review ol{margin:8px 0;padding-left:20px}#review li{margin:6px 0}#review li button{padding:1px 7px;font-size:12px}#review .muted{color:#6b7280;font-size:13px}#review .ask+.ask{margin-top:16px;padding-top:12px;border-top:1px solid #d1d5db}#review .ask p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}#review .ask .row{flex-wrap:wrap}#asks{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}#asks[hidden]{display:none}#news button{flex:none;padding:5px 10px;border:1px solid #d9822b;border-radius:4px;background:#fff;color:inherit;font:inherit;cursor:pointer}#news button[hidden]{display:none}#news .shut{padding:0 4px;border:0;background:none;font-size:18px;line-height:1;color:#6b7280}.dots button.said{background:#d9822b!important;box-shadow:0 0 0 3px #d9822b44}nav button.on{background:#d9822b!important;border-color:#d9822b!important;color:#fff!important}
 #news{position:fixed;left:16px;bottom:76px;max-width:min(440px,calc(100vw - 32px));z-index:2147482005;display:flex;gap:10px;align-items:center;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 6px 20px #0003;padding:10px 14px;font-size:14px;line-height:1.35}
 #news.here{background:#fff4e0;border-color:#d9822b}#news i{flex:none;width:12px;height:12px;border-radius:50%;background:#d9822b}#news.work i{background:none;border:2px solid #d9822b;border-right-color:transparent;animation:turn 1s linear infinite}#news.done i{background:#2e7d32}
 .dots button.doing{background:#d9822b!important;animation:blink 1.2s ease-in-out infinite}.dots button.queued{outline:2px dashed #d9822b;outline-offset:2px}@keyframes turn{to{transform:rotate(1turn)}}@keyframes blink{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){#news i,.dots button.doing{animation:none!important}}`;
 const panel = document.createElement("div"); panel.id = "review"; panel.hidden = true;
 const toggle = document.createElement("button"); toggle.id = "reviewing"; toggle.textContent = "Review";
 const banner = document.createElement("div"), told = document.createElement("span"); banner.id = "news"; banner.hidden = true; banner.setAttribute("role", "status"); const asks = document.createElement("button"), read = document.createElement("button"); asks.id = "asks"; asks.hidden = read.hidden = true; read.textContent = "Read and answer";
-banner.append(document.createElement("i"), told, read);
+const shut = document.createElement("button"); shut.className = "shut"; shut.textContent = "×"; shut.title = "Close"; shut.setAttribute("aria-label", "Close"); shut.hidden = true;
+let seen = "", closing = "", timer = 0;   // "Updated" goes away by itself after 10 seconds in view, or with the ×
+banner.append(document.createElement("i"), told, read, shut);
 root.append(style, panel, banner); root.querySelector("nav .ctl").append(toggle, asks);
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 async function render() {
@@ -137,7 +141,7 @@ const BLOCKED = { writers_only: "Only people who can edit this page can send to 
 const unanswered = () => news.filter((r) => /^(question|failed)$/.test(r.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 const wording = (r) => typeof r.question === "string" && r.question.trim() ? r.question.trim().slice(0, 3000) : "Claude did not write it here. Open the comments of this page, also the resolved ones, to read it.";
 const cut = (text, most) => { while (size(text) > most) { text = text.slice(0, -20); } return text; };
-const replyTo = (r, text) => { const head = `Mock review ${r.id}. `, tail = `My answer: ${text}\nPlease go on with this review and update this page.`; return `${head}You asked: "${cut(wording(r).replace(/\s+/g, " "), Math.max(0, LIMIT - size(head + tail) - 40))}"\n${tail}`; };
+const replyTo = (r, text) => { const head = `Mock review ${r.id}. ${HOW}\n`, tail = `My answer: ${text}\nPlease go on with this review and update this page.`; return `${head}You asked: "${cut(wording(r).replace(/\s+/g, " "), Math.max(0, LIMIT - size(head + tail) - 40))}"\n${tail}`; };
 async function questions() {
     const all = unanswered(), buttons = [];
     if (!all.length) { asking = false; return render(); }
@@ -214,7 +218,7 @@ const stepsOf = (all) => [...new Set(all.flatMap((r) => Array.isArray(r.steps) ?
 function named(list) { const n = list.filter((x) => x); if (!list.length) { return "the mock"; } if (list.length > 5) { return `${list.length} screens`; }
     const text = n.length > 1 ? `steps ${n.slice(0, -1).join(", ")} and ${n.at(-1)}` : n.length ? `step ${n[0]}` : ""; return [list.includes(0) && "the first page", text].filter(Boolean).join(" and "); }
 function tell() {
-    const work = news.filter(running), queue = news.filter(waiting), left = unanswered(), done = news.filter((r) => r.state === "done" && age(r) < 10).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    const work = news.filter(running), queue = news.filter(waiting), left = unanswered(), done = news.filter((r) => r.state === "done" && age(r) < 10).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0], key = done && `${done.id} ${done.at}`;
     const now = S.state().at + 1, doing = stepsOf(work), next = stepsOf(queue), more = queue.length === 1 ? "1 more review is waiting." : `${queue.length} more reviews are waiting.`; let text = "", kind = "";
     if (work.length) {
         const newest = work.reduce((a, b) => Date.parse(a.at) > Date.parse(b.at) ? a : b), note = typeof newest.note === "string" && newest.note ? ` (${newest.note.slice(0, 80)})` : "";
@@ -225,11 +229,15 @@ function tell() {
         const oldest = Math.max(...queue.map(age));
         text = oldest > 5 ? "Claude has not started on the review yet. It may be busy, or its session is closed." : `${queue.length > 1 ? `${queue.length} reviews were` : "A review was"} sent to Claude for ${named(next)}. Waiting for it to start.`;
     } else if (left.length) { text = left.length > 1 ? `Claude needs an answer on ${left.length} reviews.` : left[0].state === "question" ? `Claude has a question about ${named(stepsOf(left))}.` : "Claude could not finish a review."; }
-    else if (done) { kind = "done"; text = `Updated at ${clock(done)}: ${named(stepsOf([done]))}.`; }
+    else if (done && key !== seen) { kind = "done"; text = `Updated at ${clock(done)}: ${named(stepsOf([done]))}.`; }
     asks.hidden = !left.length; asks.textContent = left.length > 1 ? `Claude asks (${left.length})` : "Claude asks"; read.hidden = !left.length || asking;
+    shut.hidden = kind !== "done"; shut.onclick = () => { seen = key; tell(); };
+    if (closing && (kind !== "done" || closing !== key)) { clearTimeout(timer); closing = ""; }
+    if (kind === "done" && !closing && !document.hidden) { closing = key; timer = setTimeout(shut.onclick, 10000); }
     banner.hidden = !text; banner.className = `${kind}${kind === "work" && doing.includes(now) ? " here" : ""}`; if (told.textContent !== text) { told.textContent = text; }
     root.querySelectorAll(".dots button").forEach((b, i) => { b.classList.toggle("doing", kind === "work" && doing.includes(i)); b.classList.toggle("queued", next.includes(i) && !(kind === "work" && doing.includes(i))); });
 }
+document.addEventListener("visibilitychange", () => tell());
 window.claude?.use?.("db").then((db) => { if (!db) { return; } reviews = db.collection("reviews");
     reviews.onSnapshot((s) => { const was = news.some(running); news = s.docs.map((d) => ({ ...d.data(), id: d.id })).filter((r) => Number.isFinite(Date.parse(r.at)));
         const now = JSON.stringify(unanswered()), changed = now !== asked; asked = now; tell(); if (asking && changed) { return render(); } if (was !== news.some(running) && on && !asking && !open && !moving) { render(); } }, () => { reviews = null; news = []; tell(); }); }, () => {});
