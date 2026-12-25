@@ -67,9 +67,15 @@ skills/
 │   ├── SKILL.md
 │   ├── assets/                  ← Odoo logo and icon for the first page
 │   ├── reference/
+│   │   ├── continue.md          ← continue an earlier mock: a draft, developer zip, folder or link
+│   │   ├── standard_first.md    ← choose the solution: what Odoo already has, and what QS and MMC may use
+│   │   ├── design_reviewer.md   ← instructions for the one independent review of the solution
 │   │   ├── questions.md         ← the interview: the business first, then twelve areas in depth
+│   │   ├── writing.md           ← wording rules for every text a person reads
 │   │   ├── mock_json.md         ← format of mock.json, and how to fix each reported problem
 │   │   ├── recipes.md           ← what a mock can and can't show, with proven examples
+│   │   ├── publish.md           ← publish the draft and later versions, and log each one in the history
+│   │   ├── page_changes.md      ← reviews from the page, customer notes and changes after approval
 │   │   └── example_mock.json    ← complete worked example
 │   └── scripts/
 │       ├── export.py            ← runs in `odoo-bin shell`: web client, views and fields; always rolled back
@@ -278,7 +284,7 @@ under `PROBLEMS` instead of being guessed.
 starts Chrome with fewer processes, and closes it and tries again with other settings when it gets stuck.
 
 **What the guardrail holds back.** The scripts run without asking, and the skill reads text from outside, so a prompt hidden in a requirement or a note must not get further. The Guard Hooks refuse to
-start a server or a browser, to stop processes by hand, to run anything from `mocks/`, to change the skill's scripts or the guardrail, and to call the scripts in another form than `SKILL.md` gives.
+start a server or a browser, to stop processes by hand, to run anything from `mocks/`, to change the skill's scripts or the guardrail, and to call the scripts in another form than `SKILL.md` and its reference files give.
 `record.py` ends only a Chrome that a recorder started, known by a folder that only it makes. It is a backstop and not a sandbox: the consultant is still asked for commands that are not on the allow list.
 
 **What is left when it is done.** Nothing keeps running: the stand-in script is part of the page, the Odoo shell ends after the export, and Chrome is closed with the recorder, also when that is
