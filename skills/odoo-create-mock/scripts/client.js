@@ -60,6 +60,29 @@ function apply(model, rec, values) {
         } else { rec[name] = value; }
     }
 }
+// Odoo's form never sends a read-only field, a real server computes it again. So on saving, `onchange` runs too, but only for the fields that were not sent.
+function save(model, rec, sent, fresh = false) {
+    const fields = fieldsOf(model), was = fresh ? {} : { ...rec }, lines = [], known = {};
+    if (fresh) { apply(model, was, Object.fromEntries(Object.entries(evalAll(M.defaults?.[model], model, rec)).filter(([n]) => !/2many$/.test(fields[n]?.type)))); }
+    for (const [n, v] of Object.entries(sent || {})) {
+        if (!/2many$/.test(fields[n]?.type)) { continue; }
+        const to = fields[n].relation; known[n] = new Set(fresh ? [] : table(to).keys());
+        for (const [cmd, id, vals] of (v || []).filter(Array.isArray)) { const line = cmd === 1 && table(to).get(id); if (line) { lines.push([to, line, { ...line }, vals]); } }
+    }
+    if (!fresh) { apply(model, rec, sent); }
+    for (const [n, ids] of Object.entries(known)) {
+        const added = (rec[n] || []).filter((id) => !ids.has(id));
+        for (const [cmd, , vals] of (sent[n] || []).filter(Array.isArray)) { const line = cmd === 0 && table(fields[n].relation).get(added.shift()); if (line) { save(fields[n].relation, line, vals, true); } }
+    }
+    for (const line of lines) { follow(...line); }
+    follow(model, rec, was, sent);
+}
+function follow(model, rec, was, sent) {
+    for (const [n, targets] of Object.entries(M.onchange?.[model] || {})) {
+        if (!(n in (sent || {})) || (/2many$/.test(fieldsOf(model)[n]?.type) ? !sent[n]?.length : (rec[n] || false) === (was[n] || false))) { continue; }
+        for (const [target, code] of Object.entries(targets)) { if (!(target in sent)) { apply(model, rec, { [target]: evalAll({ v: "=" + code }, model, rec).v }); } }
+    }
+}
 
 // ---------------------------------------------------------------- expressions: "=..." in mock.json
 const view = (model, rec) => new Proxy(rec, { get(target, name) {
@@ -228,11 +251,11 @@ const METHODS = {
     read(model, a, k) { return byId(model, a[0]).map((x) => plain(model, x, k.fields || a[1])); },
     search_count: (model, a, k) => search(model, k.domain || a[0]).length,
     web_save(model, a, k) { const before = structuredClone(DB), kept = seq; let recs = byId(model, a[0]);
-        try { if (recs.length) { for (const r of recs) { apply(model, r, a[1]); } } else { recs = [insert(model, a[1])]; } for (const r of recs) { recompute(model, r); guard(model, r); } }
+        try { if (recs.length) { for (const r of recs) { save(model, r, a[1]); } } else { recs = [insert(model, a[1])]; save(model, recs[0], a[1], true); } for (const r of recs) { recompute(model, r); guard(model, r); } }
         catch (e) { DB = before; seq = kept; throw e; }
         return recs.map((r) => read(model, r, k.specification)); },
-    write(model, a) { for (const r of byId(model, a[0])) { apply(model, r, a[1]); recompute(model, r); guard(model, r); } return true; },
-    web_save_multi(model, a, k) { byId(model, a[0]).forEach((r, i) => { apply(model, r, a[1][i]); recompute(model, r); }); return METHODS.web_read(model, a, k); },
+    write(model, a) { for (const r of byId(model, a[0])) { save(model, r, a[1]); recompute(model, r); guard(model, r); } return true; },
+    web_save_multi(model, a, k) { byId(model, a[0]).forEach((r, i) => { save(model, r, a[1][i]); recompute(model, r); }); return METHODS.web_read(model, a, k); },
     create: (model, a) => [].concat(a[0]).map((v) => { const r = insert(model, v); recompute(model, r); return r.id; }),
     unlink(model, a) { for (const id of [].concat(a[0])) { table(model).delete(id); } return true; },
     action_archive(model, a) { for (const r of byId(model, a[0])) { r.active = false; } return true; },
