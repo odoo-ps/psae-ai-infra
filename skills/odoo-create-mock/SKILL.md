@@ -154,11 +154,11 @@ Mark criteria that mean nothing to the customer with `"technical": true`.
 
 ## 4. Write mock.json
 
-Read [`reference/mock_json.md`](reference/mock_json.md), [`reference/example_mock.json`](reference/example_mock.json) and [`reference/recipes.md`](reference/recipes.md) together, while the design review runs, so that
+Read [`reference/mock_json.md`](reference/mock_json.md), [`reference/example_mock.json`](reference/example_mock.json), [`reference/recipes.md`](reference/recipes.md) and [`reference/publish.md`](reference/publish.md) together, in one message, while the design review runs, so that
 you can write as soon as the criteria are approved. `recipes.md` says what a mock can and can't show, also useful for the criteria.
 Don't write `mock.json` while a question to the consultant is still open: the write can be skipped, and the whole file has to be written again. Ask, wait for the answer, then write.
 
-- Start from standard actions and views (`xmlid`), and add only what the solution adds. A new model needs `instead_of`.
+- Start from standard actions and views (`xmlid`), and add only what the solution adds. The design reviewer lists them under `SCREENS`; look up only what is missing there, all in one message. A new model needs `instead_of`.
 - One step per thing to show, usually 4 to 8. Every criterion is shown by a step, or says why not in `no_screen`.
 - Show the refusals, not only the happy path. A refusal shows its figures.
 - **Records are invented.** Never copy a name, amount or address from the database, also not from the input if it holds
@@ -209,16 +209,17 @@ The install of section 5 has to be finished first. When the mock is already publ
 
 ```bash
 MOCK_DIR=mocks/<slug> odoo-bin shell --no-http < .claude/skills/odoo-create-mock/scripts/export.py   # look for MOCK-OK
-python3 .claude/skills/odoo-create-mock/scripts/build.py mocks/<slug>      # the page to record, in _work
-python3 .claude/skills/odoo-create-mock/scripts/record.py mocks/<slug>     # plays every step, writes the customer and developer copies
+python3 .claude/skills/odoo-create-mock/scripts/build.py mocks/<slug> && python3 .claude/skills/odoo-create-mock/scripts/record.py mocks/<slug>
 ```
+
+`build.py` makes the page to record, in `_work`; `record.py` plays every step and writes the customer and developer copies. One command: when the build refuses, nothing is recorded.
 
 **Each round costs minutes on Odoo.sh, so make it count.** Settle everything `CHECK FIRST` names before the export. After a recording, collect all problems and everything
 you see on the sheets, change them together, and do one round. Never one round per problem.
 
 The export adds the proposed fields and views in a transaction that is always rolled back; the database is not changed.
-**Recording takes about half a minute, and longer when Odoo.sh is busy.** Give `record.py` a Bash `timeout` of 600000 and run nothing else beside it. It says
-which step it is at and keeps each finished step: if it is stopped, also by itself after 570 seconds, run the same command again and it goes on where it was. Never put a `sleep`
+**Recording takes about half a minute, and longer when Odoo.sh is busy.** Give that command a Bash `timeout` of 600000 and run nothing else beside it. It says
+which step it is at and keeps each finished step: if it is stopped, also by itself after 570 seconds, run `record.py` again and it goes on where it was. Never put a `sleep`
 or a pipe such as `tail` around it: that takes from its time, and hides what it says. Steps that did not
 change are not played again, so make all changes of a round first, then export, build and record once. Changing one step plays that step;
 changing a view or the label of a proposed field plays the steps that show it; changing records, rules or anything else of a field plays them all; changing criteria, decisions, `technical`, `links` or the words of the guide (`case`, `ending`, `who`, `about`, `why`, `say`) plays none. `--all` plays every

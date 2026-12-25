@@ -140,8 +140,9 @@ def main(folder, reviews, by, name, why, done):
         data['name'] = name[:80]
     if why:
         data['why'] = why[:300]
-    build.write(entry, json.dumps({'c%x' % int(time.time() * 1000): data}, ensure_ascii=False, indent=1))
-    print('ENTRY %s\n- %s' % (entry, '\n- '.join(data['lines'])))
+    key = 'c%x' % int(time.time() * 1000)
+    build.write(entry, json.dumps({key: data}, ensure_ascii=False, indent=1))
+    print('ENTRY %s, id %s\n- %s' % (entry, key, '\n- '.join(data['lines'])))
 
 
 if __name__ == '__main__':
