@@ -24,18 +24,21 @@ const until = async (fn, ms = 4000) => { for (const end = Date.now() + ms; Date.
 function click(el) { el.scrollIntoView({ block: "nearest" }); const o = { bubbles: true, cancelable: true, view: window, button: 0 };
     el.dispatchEvent(new PointerEvent("pointerdown", o)); el.dispatchEvent(new MouseEvent("mousedown", o)); el.focus?.(); el.dispatchEvent(new PointerEvent("pointerup", o)); el.dispatchEvent(new MouseEvent("mouseup", o)); el.click(); }
 function type(input, value) { input.focus(); input.value = value; input.dispatchEvent(new InputEvent("input", { bubbles: true, data: value })); }
+const screen = () => { const top = [...document.querySelectorAll(".modal")].filter(shown).at(-1), view = document.querySelector(".o_action_manager .o_view_controller");
+    return top ? `the popup "${top.querySelector(".modal-title")?.textContent.trim() || ""}" is open` : view ? `a ${view.className.match(/\bo_(form|list|kanban)_view\b/)?.[1] || "view"} is open: "${document.querySelector(".o_breadcrumb .active, .o_last_breadcrumb_item")?.textContent.trim() || ""}"` : "no view is open"; };
 async function perform(act) {   // one action of a step, in the live copy
+    const where = `STEP ${at + 1}, action ${acts().indexOf(act) + 1}`;
     const target = act.click || act.fill || act.pick, name = !act.click && target.startsWith("field:") && target.slice(6);
     const edited = () => [...document.querySelectorAll(".o_field_widget")].find((w) => w.getAttribute("name") === name && w.querySelector("input, textarea, select"));
     const el = name && await until(edited, 1500) || await until(() => locate(target));   // in a list the column header has the same name
-    if (!el) { live.log.push(`STEP ACTION: nothing found for ${target}`); return false; }
+    if (!el) { live.log.push(`${where}: nothing found for ${target}; ${screen()}`); return false; }
     if (act.click) { click(kindTarget(target, el)); }
     else { const input = el.matches("input, textarea, select") ? el : el.querySelector("input, textarea, select");
-        if (!input) { live.log.push(`STEP ACTION: ${target} cannot be edited`); return false; }
+        if (!input) { live.log.push(`${where}: ${target} ${el.querySelector("[contenteditable]") ? "is rich text, which cannot be typed in here: give it a value in `records` or `data`" : "cannot be edited"}; ${screen()}`); return false; }
         if (act.fill) { type(input, act.value); input.dispatchEvent(new Event("change", { bubbles: true })); input.blur(); }
         else if (input.tagName === "SELECT") { input.value = [...input.options].find((o) => o.textContent.trim() === act.value)?.value; input.dispatchEvent(new Event("change", { bubbles: true })); }
         else { click(input); type(input, act.value); const item = await until(() => [...document.querySelectorAll(".o-autocomplete--dropdown-item, .o_select_menu_item")].find((o) => shown(o) && o.textContent.trim() === act.value));
-            if (!item) { live.log.push(`STEP ACTION: "${act.value}" is not offered in ${target}`); return false; } click(item.querySelector("a") || item); } }
+            if (!item) { live.log.push(`${where}: "${act.value}" is not offered in ${target}`); return false; } click(item.querySelector("a") || item); } }
     await live.idle(); await wait(60); await live.idle();
     const invalid = [...document.querySelectorAll(".o_field_invalid[name]")].filter(shown).map((el) => el.getAttribute("name"));
     if (invalid.length) { live.log.push(`STEP ${at + 1}: Odoo marks ${[...new Set(invalid)].join(", ")} as missing or invalid; give the sample record a value`); }

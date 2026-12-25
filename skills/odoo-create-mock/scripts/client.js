@@ -364,6 +364,7 @@ window.MOCK_CLIENT = { log, ready, idle, opened: () => [...opened],
     async show(step) {
         await ready; reset(step.data); opened.clear();
         document.querySelectorAll(".o_notification_close").forEach((b) => b.click());
+        await services.action.doAction({ type: "ir.actions.act_window_close", infos: { noReload: true } });   // a popup the last step left open: closed without this, Odoo opens no form any more, and says nothing
         services.dialog?.closeAll?.();
         const a = X.actions[step.action], options = { clearBreadcrumbs: true };
         const form = step.view === "form" || step.record || step.new, kind = form && a.views.some((v) => v[1] !== "form") ? a.views.find((v) => v[1] !== "form")[1] : form ? "form" : step.view || a.views[0][1];
@@ -371,6 +372,7 @@ window.MOCK_CLIENT = { log, ready, idle, opened: () => [...opened],
         if (step.record && !rec) { note(`STEP "${step.title}": no ${a.res_model} "${step.record}"`); }
         await services.action.doAction(open(step.action, { context: step.context || {} }), { ...options, viewType: kind, ...(form && kind === "form" && rec ? { props: { resId: rec.id } } : {}) }); await idle();
         if (form && kind !== "form") { const ids = search(a.res_model, a.domain).rows.map((r) => r.id); await services.action.switchView("form", { resId: rec ? rec.id : false, resIds: ids }); await idle(); }
+        if (form && !document.querySelector(".o_action_manager .o_form_view, .modal .o_form_view")) { note(`STEP "${step.title}": the form did not open, so nothing on it can be found. Look at its first screenshot, and at the lines with ERROR`); }
         const app = X.menus[a.app_id]; if (app) { services.menu.setCurrentMenu(app); await idle(); }
     } };
 })();

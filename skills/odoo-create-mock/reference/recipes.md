@@ -21,6 +21,7 @@ The recipes were recorded on Odoo 19.0. Look in Odoo's source only for the view 
 |---|---|
 | Choose from a list of records | `{"pick": "field:partner_id", "value": "<the name as the list shows it>"}` |
 | Only open that list, to show who is in it | `{"click": ".o_field_widget[name=\"x_contact_id\"] input"}` |
+| Type in a rich text field (`html`, such as the description of an approval request) | Not possible. Give it its value in `records`, in `data` of the step or in `values` of the button that creates it, and let the step show it filled in |
 | Save the form | `{"click": ".o_form_button_save"}` |
 | Back to the list | `{"click": ".breadcrumb-item a"}`. The list keeps what the step did |
 | Open a row | `{"click": "record:<text in the row>"}` |

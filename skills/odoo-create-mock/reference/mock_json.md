@@ -94,7 +94,9 @@ Reply for the dashboard above the purchase list in 19.0 (another version: read `
 | `BUTTON … has no rule` | Add it to `buttons`, also for standard buttons such as `action_confirm` |
 | `UNANSWERED … model method` | Read that Python method and put a reply of the same shape in `answers` (dashboards do this) |
 | `Odoo marks … as missing or invalid` | Give the field a value in `records` or `defaults` |
-| `nothing found for …` | The field or button is not on the screen: check `invisible` and `readonly` in the view |
+| `STEP 5, action 1: nothing found for …` | The line says what was open. The right screen: check `invisible` and `readonly` in the view. Another screen: an earlier action of that step did not do its work, so fix the first line of a step first |
+| `… is rich text` | See "Clicking" in [`recipes.md`](recipes.md) |
+| `the form did not open` | Everything else of that step follows from it |
 | `no <model> "<name>"` | `record` must match a name in `records` |
 | `EXPRESSION …` | Error in the expression, or something it does not support |
 | `view …: … is not allowed`, `… not plain enough` | Views are plain markup. Labels and Odoo conditions (`invisible`, `domain`, `context`, `options` …) take any text without `` ` ``, `\` or `${`; every other attribute only letters, digits and `. , : ; / % # @ -`. `t-` expressions: no `[ ]`, assignments or functions, and only simple calls such as `includes()`; change them as a whole, not with `add` or `separator` |
