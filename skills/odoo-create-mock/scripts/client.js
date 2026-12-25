@@ -309,6 +309,8 @@ function answer(url, p = {}) {
     if (/^\/web\/action\/(run|load_breadcrumbs)/.test(url)) { return url.endsWith("breadcrumbs") ? [] : false; }
     if (/^\/(mail|discuss|bus)\//.test(url)) { return mail(url, p); }
     if (url.includes("load_menus")) { return X.menus; }
+    if (url === "/base_setup/data") { return { active_users: 1, pending_count: 0, pending_users: [], action_pending_users: { type: "ir.actions.act_window", name: "Users", res_model: "res.users", views: [[false, "list"]] } }; }   // the settings page asks for both
+    if (url === "/base_setup/demo_active") { return false; }
     if (p.method && url.includes("/dataset/")) {
         if (url.includes("call_button")) { return METHODS[p.method] && !(M.buttons || []).some((b) => b.method === p.method) ? METHODS[p.method](p.model, p.args || [], p.kwargs || {}) && false : press(p.model, p.method, [].concat(p.args?.[0] || []), p.kwargs?.context); }
         if (METHODS[p.method]) { return METHODS[p.method](p.model, p.args || [], p.kwargs || {}); }

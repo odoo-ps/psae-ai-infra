@@ -106,6 +106,10 @@ Follow [`reference/standard_first.md`](reference/standard_first.md): find what O
 request, in all apps. A mock that invents what Odoo has makes the developer build it twice.
 No custom modules found does not mean that everything is new.
 
+**Say how you read the request, before the first question.** Two to four lines in plain words: where each part will live, and what is new. For example: "The approval is a request in the Approvals app, and its
+approvers are set there. The order shows how it stands and is confirmed when the request is approved." A wrong reading is then corrected before anything is asked about it. The request leaves open where its main part lives: say
+that too, and that you bring the choice when the design review is back. Until then no question may assume one of the answers.
+
 ### Have it reviewed, once
 
 Before you show it to the consultant. Start one read-only agent (`Agent`, type `Explore`) that has not seen this
@@ -118,8 +122,8 @@ conversation, **in the background** (`run_in_background: true`), and go on at on
 
 Don't give it your doubts, your reasons beyond `instead_of`, or the answer you expect.
 
-**While it runs**, ask only what stays true whatever the solution is: "Start with the business" in `questions.md`, and read the files of section 4. Nothing yet about where a field goes, which app is used or what is to be built,
-and don't show the solution as settled. If those answers change the request itself, take that into account when you settle the solution. Out of such questions and no result yet: then wait for it. No background
+**While it runs**, ask only what stays true whatever the solution is: "Start with the business" in `questions.md`, and read the files of section 4. Nothing yet that depends on a choice still open: where a field, a button or a reason goes, how somebody is told, where they find what waits for them, who can approve,
+and don't show such a choice as settled. Check each question: does it, or one of its options, only make sense in one solution? Then it waits. If those answers change the request itself, take that into account when you settle the solution. Out of such questions and no result yet: then wait for it. No background
 here: start it the normal way and wait.
 
 **When it is back**, and before any question that depends on the solution: check each `MUST` in the file it names: right, then change the

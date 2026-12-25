@@ -3,6 +3,14 @@
 A mock proposes a solution, and the developer builds what it shows. So choose the solution as a good Odoo consultant would, before the
 criteria: every part of the request goes on something Odoo already has, and only what is left over is new.
 
+**What the request names is decided.** A document, app or status that it names is what you build on, also when something lighter would do, and the moment it names is when it happens:
+
+- "An approval request" is a request of its own, with its approvers and its answer: the Approvals app, not a status and buttons on the order. The same for "a ticket", "a task", "a purchase order".
+- "Is triggered" or "automatically" means without an extra button.
+- "The manager has to approve it" names no document. Then the choice is open: take it from the table below, and ask.
+
+You think something lighter fits better: offer it as the second option of one question, with theirs first. Never ask, review or build as if it was agreed.
+
 1. Split the request into parts: who does what, which figures or documents it uses, where it is seen, what is set up, who is told.
 2. For each part, find the app, document or setting that already does it. Look in the source of this version, `/home/odoo/src/odoo` and
    `/home/odoo/src/enterprise`, **in all apps and not only the one the request names**, also in apps that are not installed.
@@ -48,7 +56,7 @@ code to test. The questions to the consultant stay the same: they are about the 
 | Settings that users change themselves | A setting or an existing configuration list. If there is none, a small new model is fine: real records instead of text, a filter (`domain` widget) for conditions | One field for each condition |
 
 The table is a start, not the whole of Odoo, and no row is a preference. Let the request decide, look for what is not in it, and take the lightest that does the
-job: a setting before an app, an app that is installed before a new one. Module names and what they can do differ per version: read the source.
+job and is still what the request names: a setting before an app, an app that is installed before a new one. Module names and what they can do differ per version: read the source.
 
 A new model says what it replaces and why that was not enough, in `instead_of`. `build.py` refuses it otherwise. "Not found" is only an
 answer after looking in all apps.

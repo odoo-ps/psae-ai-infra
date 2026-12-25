@@ -71,6 +71,20 @@ It shows in two places: the *Activities* column of the document's list, and Odoo
 - Next step: `"action": "activities", "view": "list"`, with the activity as a sample record in `records`, because the step starts again. `button:action_done` on the row closes it, without opening it first: **the opened activity has no Done button**, and in 17.0 neither has the list (use the popup below). To read the note, open it with `record:<summary>`, in a step of its own.
 - As a popup over the document: an action `{"name": "To-Do", "model": "mail.activity", "views": ["form"], "view_ids": {"form": "mail.mail_activity_view_form_popup"}, "target": "new"}`.
 
+## A setting
+
+The settings page always opens on one app. `module` is the `name` of its `<app>` in the settings view: `sale_management` (17.0 to 20.0), `account`, `purchase`, `stock`. Without it another app is open, and the setting is not on the screen:
+
+```json
+"actions": {"settings": {"xmlid": "sale.action_sale_config_settings", "views": ["form"]}},
+"fields": [{"model": "res.config.settings", "name": "x_credit_block", "label": "Credit Limit Block", "type": "boolean"}],
+"views": [{"inherit": "sale.res_config_settings_view_form", "arch": "<data><xpath expr=\"//block[@name='quotation_order_setting_container']\" position=\"inside\"><setting id=\"credit_block\" string=\"Credit Limit Block\" help=\"Refuse to confirm an order over the limit.\"><field name=\"x_credit_block\"/></setting></xpath></data>"}],
+"steps": [{"action": "settings", "new": true, "context": {"module": "sale_management"},
+           "do": [{"fill": ".o_searchview_input", "value": "Credit Limit", "say": "Search for Credit Limit"}]}]
+```
+
+The search brings a setting into view that is further down the page.
+
 ## Names of standard screens
 
 Checked in 17.0, 18.0, 19.0 and 20.0, except where a version is given. No need to look these up:

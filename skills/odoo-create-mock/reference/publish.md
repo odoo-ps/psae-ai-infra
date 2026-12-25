@@ -45,6 +45,6 @@ Publishing failed: leave the entry, the script makes a new one next time.
 2. Store `history-entry.json`, as it is, as a **new** document of the page's data: collection `updates`, with the id that the script printed (`c…`, the one key in the file) as its id. `db_write` with `set`, or `Artifact` with
    `write_db`, `db_op` `set` and the file as `file_path`. It needs no account id: only the owner of the page can write there. Never change or replace a document that is there.
    Refused, because the page belongs to somebody else: with `db_whoami`, `merge` the entry into `history/<that id>` instead (`db_get` it first for its version). Without that tool, it can't be logged. Don't try other ids.
-3. The same script with `--done`. Only after storing worked: otherwise the next entry would miss this change.
+3. `python3 .claude/skills/odoo-create-mock/scripts/history.py mocks/<slug> --done`, in this order. Only after storing worked: otherwise the next entry would miss this change.
 
 No tool for it, or it fails: say once that this change is not in the history, and go on. `odoo-mock-history` shows such a gap.

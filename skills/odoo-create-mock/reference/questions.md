@@ -1,7 +1,8 @@
 # Questions
 
 Up to 4 questions per `AskUserQuestion` when no answer changes another one, each with 2 to 4 options taken from the case at hand, the recommended one first. Never ask what
-the input, the code, the database or an earlier answer already settles: say what you took from it instead. "Depends on the
+the input, the code, the database or an earlier answer already settles, nor what the standard app of the solution does by itself: say what you took from it instead. In Approvals, for example, the category
+says who approves, how many and in which order, and approvers are told and find their requests there: ask who they are, not how that should work. "Depends on the
 company" is an answer: it becomes a setting.
 
 ## Start with the business
